@@ -61,12 +61,14 @@ import com.github.libretube.util.PageBudget
 import com.github.libretube.util.PlayerStartOverride
 import com.github.libretube.util.PlayingQueue
 import com.github.libretube.util.PlaylistSource
+import com.github.libretube.util.Reached
 import com.github.libretube.util.ResumePoint
 import com.github.libretube.util.TextUtils
 import com.github.libretube.util.WATCH_LATER_NAME
 import com.github.libretube.util.WATCH_LATER_PENDING_ID
 import com.github.libretube.util.WatchPositionSaves
 import com.github.libretube.util.clockLabel
+import com.github.libretube.util.followOutsideWatches
 import com.github.libretube.util.needsNextPage
 import com.github.libretube.util.resumePoint
 import com.google.android.material.snackbar.Snackbar
@@ -292,16 +294,29 @@ class PlaylistFragment : DynamicLayoutManagerFragment(R.layout.fragment_playlist
                 .find(UserDataRepositoryHelper.playlistHistoryOwner, playlistId, playlistType)
         } ?: return null
 
-        fun findStream() = playlistFeed.firstOrNull { it.url?.toID() == last.videoId }
-        while (findStream() == null && playlistType == PlaylistType.PUBLIC &&
-            nextPage != null && resumePages.canLoad
-        ) {
+        fun findStream(videoId: String) = playlistFeed.firstOrNull { it.url?.toID() == videoId }
+        fun canLoadMore() = playlistType == PlaylistType.PUBLIC && nextPage != null && resumePages.canLoad
+        while (findStream(last.videoId) == null && canLoadMore()) {
             if (!fetchNextPageAwait(quiet = true)) break
             resumePages.spend()
         }
-        val stream = findStream() ?: return null
+        if (findStream(last.videoId) == null) return null
 
-        val position = withContext(Dispatchers.IO) { DatabaseHelper.getWatchPosition(last.videoId) }
+        // the next episodes may have been watched outside the playlist (search, channel, link)
+        var reached = Reached(last.videoId, last.playedAt)
+        while (true) {
+            reached = followOutsideWatches(playlistFeed.map { it.url?.toID().orEmpty() }, reached) {
+                withContext(Dispatchers.IO) { watchedAt(it) }
+            }
+            val atLoadedEnd = playlistFeed.lastOrNull()?.url?.toID() == reached.videoId
+            if (!atLoadedEnd || !canLoadMore()) break
+            if (!fetchNextPageAwait(quiet = true)) break
+            resumePages.spend()
+        }
+        val videoId = reached.videoId
+        val stream = findStream(videoId) ?: return null
+
+        val position = withContext(Dispatchers.IO) { DatabaseHelper.getWatchPosition(videoId) }
         val finished = position != null && DatabaseHelper.isVideoWatched(position, stream.duration)
         val index = playlistFeed.indexOf(stream)
         if (playlistType == PlaylistType.PUBLIC && resumePages.canLoad &&
@@ -311,9 +326,14 @@ class PlaylistFragment : DynamicLayoutManagerFragment(R.layout.fragment_playlist
         }
         return resumePoint(
             playlistFeed.map { it.url?.toID().orEmpty() },
-            LastPlayed(last.videoId, position, finished)
+            LastPlayed(videoId, position, finished)
         )
     }
+
+    /** When [videoId] was last watched, from the watch history (local or synced); null if never. */
+    private suspend fun watchedAt(videoId: String): Long? = runCatching {
+        UserDataRepositoryHelper.userDataRepository.getFromWatchHistory(videoId)
+    }.getOrNull()?.metadata?.addedDate?.takeIf { it > 0 }
 
     private fun showPlayActions(point: ResumePoint?) {
         val binding = _binding ?: return

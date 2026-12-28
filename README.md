@@ -28,7 +28,7 @@ Bản demo dùng dữ liệu mẫu để bạn thử các nút và làm quen v�
 - **Xem nhanh video trong Zalo, Facebook rồi nghe tiếp.** Video bên đó dừng vài giây là GenTube tự phát tiếp. Nếu bạn đã tự bấm dừng GenTube trước đó thì nó vẫn đứng yên.
 - **Đỡ tốn dữ liệu khi chỉ nghe.** Khi bạn tắt màn hình, ra màn hình chính hoặc bật **Chỉ nghe**, GenTube gần như không tải hình.
 - **Hẹn giờ tắt.** Chọn 15, 30 hoặc 60 phút để GenTube tự dừng phát khi bạn nghe trước lúc ngủ.
-- **Xem tiếp từ chỗ đang dở.** GenTube nhớ cả tập đang xem và vị trí bạn đã dừng trong playlist.
+- **Xem tiếp từ chỗ đang dở.** GenTube nhớ cả tập đang xem và vị trí bạn đã dừng trong playlist. Tập kế tiếp bạn mở ở ngoài playlist (từ tìm kiếm, kênh hay đường link) cũng được tính.
 - **Theo dõi kênh yêu thích.** Xem video mới từ các kênh đã đăng ký và chọn kênh muốn nhận thông báo.
 - **Tải video về máy.** Chọn chất lượng tải về để xem khi không có mạng.
 - **Lưu video để xem sau.** Tạo playlist riêng hoặc lưu playlist có sẵn của các kênh.

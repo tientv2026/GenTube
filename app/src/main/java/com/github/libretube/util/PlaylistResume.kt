@@ -26,6 +26,33 @@ fun resumePoint(orderedIds: List<String>, last: LastPlayed?): ResumePoint? {
     return ResumePoint(index, last.videoId, position)
 }
 
+/** An episode of the playlist and when it was watched (ms since epoch). */
+data class Reached(val videoId: String, val at: Long)
+
+/**
+ * The playlist history only knows what was played from the playlist. Episodes opened elsewhere
+ * (search, channel, a link, or the player leaving the playlist queue) are only in the watch
+ * history: follow the episodes right after [from] while each one was watched later than the one
+ * before it, and continue from the last of them. A skipped or older episode stops the walk.
+ * [watchedAt] gives when a video was last watched, null if it is not in the watch history.
+ */
+suspend fun followOutsideWatches(
+    orderedIds: List<String>,
+    from: Reached,
+    watchedAt: suspend (String) -> Long?
+): Reached {
+    var index = orderedIds.indexOf(from.videoId)
+    if (index < 0) return from
+    var reached = from
+    while (true) {
+        val nextId = orderedIds.getOrNull(index + 1) ?: return reached
+        val at = watchedAt(nextId) ?: return reached
+        if (at <= reached.at) return reached
+        reached = Reached(nextId, at)
+        index++
+    }
+}
+
 /**
  * The finished episode at [index] is the last one loaded ([loadedCount]) while more pages exist:
  * the next episode is on the next page, so load it before computing the resume point (else the
