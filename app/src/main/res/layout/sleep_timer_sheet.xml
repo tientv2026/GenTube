@@ -35,8 +35,9 @@
                     android:layout_height="wrap_content"
                     android:layout_marginHorizontal="10dp"
                     android:layout_marginBottom="5dp"
+                    android:accessibilityHeading="true"
                     android:text="@string/sleep_timer"
-                    android:textSize="27sp" />
+                    android:textAppearance="@style/TextAppearance.GenTube.SectionTitle" />
 
                 <com.google.android.material.divider.MaterialDivider
                     android:layout_width="match_parent"

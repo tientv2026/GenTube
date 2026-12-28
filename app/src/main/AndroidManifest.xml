@@ -66,11 +66,6 @@
         </activity>
 
         <activity
-            android:name=".ui.activities.AboutActivity"
-            android:label="@string/settings"
-            android:screenOrientation="locked" />
-
-        <activity
             android:name=".ui.activities.WelcomeActivity"
             android:label="@string/settings"
             android:screenOrientation="locked" />
@@ -184,6 +179,20 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
 
+        </activity-alias>
+
+        <activity-alias
+            android:name=".GenPlay"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_gen_play"
+            android:roundIcon="@mipmap/ic_gen_play"
+            android:targetActivity=".ui.activities.MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
         </activity-alias>
 
         <activity-alias

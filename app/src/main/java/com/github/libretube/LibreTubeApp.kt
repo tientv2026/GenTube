@@ -53,6 +53,8 @@ class LibreTubeApp : Application() {
         ShortcutHelper.createShortcuts(this)
 
         NewPipeExtractorInstance.init()
+
+        com.github.libretube.sync.SyncEngine.start(this)
     }
 
     /**

@@ -30,14 +30,20 @@ if (keystoreFileExists) {
 android {
     compileSdk = 36
 
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
+
     defaultConfig {
-        applicationId = "com.github.libretube"
+        applicationId = "com.gentube.app"
         minSdk = 26
         targetSdk = 36
         versionCode = 72
         versionName = "32.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        resValue("string", "app_name", "LibreTube")
+        resValue("string", "app_name", "GenTube")
     }
 
     ksp {
@@ -74,7 +80,6 @@ android {
         getByName("debug") {
             isDebuggable = true
             applicationIdSuffix = ".debug"
-            resValue("string", "app_name", "LibreTube Debug")
         }
     }
 
@@ -187,6 +192,8 @@ dependencies {
 
     /* Testing */
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
 }
 
 //TODO: exclude from release protobuf

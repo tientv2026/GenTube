@@ -8,7 +8,8 @@
     android:gravity="center_vertical"
     android:orientation="horizontal"
     android:paddingHorizontal="16dp"
-    android:paddingVertical="8dp">
+    android:minHeight="48dp"
+    android:paddingVertical="0dp">
 
     <com.github.libretube.ui.views.DrawableTextView
         android:id="@+id/suggestion_text"
@@ -17,6 +18,7 @@
         android:layout_marginEnd="10dp"
         android:layout_weight="1"
         android:drawablePadding="15dp"
+        android:textSize="15sp"
         android:textAlignment="viewStart"
         tools:drawableStartCompat="@drawable/ic_search"
         tools:text="Suggestion item" />
@@ -27,7 +29,8 @@
         android:layout_height="wrap_content"
         android:layout_marginEnd="10dp"
         android:background="?attr/selectableItemBackgroundBorderless"
-        android:padding="5dp"
+        android:padding="12dp"
+        android:contentDescription="@string/search_remove_history"
         android:src="@drawable/ic_close"
         android:visibility="gone"
         app:layout_constraintEnd_toEndOf="parent"
@@ -39,7 +42,8 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:background="?attr/selectableItemBackgroundBorderless"
-        android:padding="5dp"
+        android:padding="12dp"
+        android:contentDescription="@string/search_use_suggestion"
         android:src="@drawable/ic_arrow_up_left"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="parent"

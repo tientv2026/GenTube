@@ -92,6 +92,7 @@ object BackgroundHelper {
         Futures.addCallback(controllerFuture, object : FutureCallback<MediaController> {
             override fun onSuccess(result: MediaController?) {
                 val controller = controllerFuture.get()
+                com.github.libretube.util.StartupTiming.mark("controller connected")
                 if (!arguments.isEmpty) controller.sendCustomCommand(
                     AbstractPlayerService.startServiceCommand,
                     arguments
@@ -106,6 +107,7 @@ object BackgroundHelper {
             // see also: https://github.com/androidx/media/issues/1096
             override fun onFailure(t: Throwable) {
                 Log.e(TAG(), t.toString())
+                com.github.libretube.util.StartupTiming.mark("controller failed, retry")
                 handler.postDelayed(200) {
                     startMediaService(
                         context,

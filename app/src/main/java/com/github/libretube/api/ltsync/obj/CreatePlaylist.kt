@@ -14,7 +14,10 @@ data class CreatePlaylist(
     val title: String,
 
     @SerialName(value = "thumbnail_url")
-    val thumbnailUrl: String? = null
+    val thumbnailUrl: String? = null,
+
+    @SerialName(value = "id")
+    val id: String? = null
 
 )
 

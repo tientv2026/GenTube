@@ -3,22 +3,33 @@ package com.github.libretube.db
 import com.github.libretube.api.obj.StreamItem
 import com.github.libretube.db.DatabaseHolder.Database
 import com.github.libretube.db.obj.SearchHistoryItem
+import androidx.room.withTransaction
 import com.github.libretube.enums.ContentFilter
 import com.github.libretube.extensions.toID
 import com.github.libretube.repo.LocalUserDataRepository.Companion.ABSOLUTE_WATCHED_THRESHOLD
 import com.github.libretube.repo.LocalUserDataRepository.Companion.RELATIVE_WATCHED_THRESHOLD
 import com.github.libretube.repo.UserDataRepositoryHelper
+import com.github.libretube.util.MAX_SEARCH_HISTORY
+import com.github.libretube.util.searchHistoryAfterAdd
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 object DatabaseHelper {
-    private const val MAX_SEARCH_HISTORY_SIZE = 20
+    private const val MAX_SEARCH_HISTORY_SIZE = MAX_SEARCH_HISTORY
 
     suspend fun addToSearchHistory(searchHistoryItem: SearchHistoryItem) {
-        Database.searchHistoryDao().insert(searchHistoryItem)
+        if (searchHistoryItem.query.isBlank()) return
+        val dao = Database.searchHistoryDao()
+        Database.withTransaction {
+            // same rule as [searchHistoryAfterAdd]: case, whitespace and accent-insensitive duplicates go
+            val existing = dao.getAll().map { it.query }.reversed() // newest first
+            val kept = searchHistoryAfterAdd(existing, searchHistoryItem.query)
+            existing.filterNot { it in kept }.forEach { dao.delete(SearchHistoryItem(it)) }
+            dao.insert(searchHistoryItem)
 
-        // delete the first watch history entry if the limit is reached
-        Database.searchHistoryDao().deleteAllExceptLatest(MAX_SEARCH_HISTORY_SIZE)
+            // delete the oldest entries if the limit is reached
+            dao.deleteAllExceptLatest(MAX_SEARCH_HISTORY_SIZE)
+        }
     }
 
     suspend fun getWatchPosition(videoId: String) = runCatching {

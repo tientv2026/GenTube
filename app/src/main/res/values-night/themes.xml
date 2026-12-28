@@ -50,6 +50,16 @@
         <item name="colorSurfaceInverse">@color/red_md_theme_dark_inverseSurface</item>
         <item name="colorPrimaryInverse">@color/red_md_theme_dark_inversePrimary</item>
 
+        <!-- GenTube v2: bề mặt trung tính -->
+        <item name="elevationOverlayEnabled">false</item>
+        <item name="colorOutlineVariant">@color/red_md_theme_dark_outlineVariant</item>
+        <item name="colorSurfaceContainerLowest">@color/red_md_theme_dark_surface</item>
+        <item name="colorSurfaceContainerLow">@color/red_md_theme_dark_surfaceContainerLow</item>
+        <item name="colorSurfaceContainer">@color/red_md_theme_dark_surfaceContainer</item>
+        <item name="colorSurfaceContainerHigh">@color/red_md_theme_dark_surfaceContainerHigh</item>
+        <item name="colorSurfaceContainerHighest">@color/red_md_theme_dark_surfaceContainerHighest</item>
+        <item name="colorSurfaceBright">@color/red_md_theme_dark_surface</item>
+        <item name="colorSurfaceDim">@color/red_md_theme_dark_surfaceVariant</item>
     </style>
 
     <style name="Theme.Blue" parent="BaseTheme">

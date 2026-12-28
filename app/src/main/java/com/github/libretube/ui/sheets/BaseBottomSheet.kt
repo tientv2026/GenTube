@@ -8,6 +8,7 @@ import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import com.github.libretube.R
 import com.github.libretube.databinding.BottomSheetBinding
 import com.github.libretube.extensions.dpToPx
@@ -24,11 +25,17 @@ open class BaseBottomSheet(@LayoutRes layoutResId: Int = R.layout.bottom_sheet) 
     private lateinit var items: List<BottomSheetItem>
     private lateinit var listener: (index: Int) -> Unit
 
-    private lateinit var adapter: BottomSheetAdapter
+    private var recycler: RecyclerView? = null
 
     protected var autoDismiss: Boolean = true
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        // recreated after the process was killed: sheets built with `BaseBottomSheet().apply {}`
+        // lost their items and listener, so there is nothing to show
+        if (!::items.isInitialized || !::listener.isInitialized) {
+            dismissAllowingStateLoss()
+            return
+        }
         val binding = BottomSheetBinding.bind(view)
 
         if (title != null) {
@@ -44,9 +51,8 @@ open class BaseBottomSheet(@LayoutRes layoutResId: Int = R.layout.bottom_sheet) 
 
         binding.optionsRecycler.layoutManager = LinearLayoutManager(requireContext())
 
-        adapter = BottomSheetAdapter(listener)
-        adapter.submitList(items)
-        binding.optionsRecycler.adapter = adapter
+        recycler = binding.optionsRecycler
+        showItems()
 
         // add bottom padding to the list, to ensure that the last item is not overlapped by the system bars
         binding.optionsRecycler.onSystemInsets { v, systemInsets ->
@@ -66,18 +72,37 @@ open class BaseBottomSheet(@LayoutRes layoutResId: Int = R.layout.bottom_sheet) 
     ) = apply {
         this.items = items
 
-        // if the caller calls `setItems` while the sheet is already visible, update the existing list
-        if (::adapter.isInitialized) adapter.submitList(items)
-
+        // a second tap before the first was handled must not run the action again
+        // (sheets that stay open after a click, autoDismiss = false, keep taking taps)
+        val oneShot = OneShot()
         this.listener = { index ->
-            lifecycleScope.launch {
-                dialog?.hide()
-                listener?.invoke(index)
-                runCatching {
-                    if (autoDismiss) dismiss()
+            if (!autoDismiss || oneShot.tryClaim()) {
+                lifecycleScope.launch {
+                    dialog?.hide()
+                    listener?.invoke(index)
+                    runCatching {
+                        if (autoDismiss) dismiss()
+                    }
                 }
             }
         }
+
+        // if the caller calls `setItems` while the sheet is already visible, update the existing list
+        showItems()
+    }
+
+    /**
+     * Shows [items] with a fresh adapter. Diffing into the old adapter left rows on screen whose
+     * text and click index belonged to the previous list (tapping one option ran another).
+     */
+    private fun showItems() {
+        val recycler = recycler ?: return
+        recycler.adapter = BottomSheetAdapter(listener).also { it.submitList(items) }
+    }
+
+    override fun onDestroyView() {
+        recycler = null
+        super.onDestroyView()
     }
 
     fun setTitle(title: String?) {

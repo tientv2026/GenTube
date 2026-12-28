@@ -314,7 +314,7 @@
     <string name="unknown">Nieznane</string>
     <string name="resume">Wznów</string>
     <string name="no_subtitle">Bez napisów</string>
-    <string name="audio_only_mode_summary">Zmień LibreTube w odtwarzacz muzyczny</string>
+    <string name="audio_only_mode_summary">Zmień GenTube w odtwarzacz muzyczny</string>
     <string name="audio_only_mode">Tryb „tylko dźwięk”</string>
     <string name="sleep_timer">Wyłącz po czasie</string>
     <string name="skip_silence">Pomiń cisze</string>
@@ -473,7 +473,7 @@
     <string name="best_quality">Najwyższy</string>
     <string name="thumbnail_time">Pokaż czas na miniaturze</string>
     <string name="external_download_provider">Zewnętrzny dostawca pobierania</string>
-    <string name="external_download_provider_summary">Wpisz nazwę pakietu aplikacji której chcesz używać do pobierania wideo. Pozostaw puste aby używać wbudowanego narzędzia LibreTube.</string>
+    <string name="external_download_provider_summary">Wpisz nazwę pakietu aplikacji której chcesz używać do pobierania wideo. Pozostaw puste aby używać wbudowanego narzędzia GenTube.</string>
     <string name="pip">OwO</string>
     <string name="screenshot">Zrzut ekranu</string>
     <string name="local_stream_extraction">Lokalna ekstrakcja strumieniowa</string>
@@ -537,15 +537,15 @@
     <string name="sort_size">Rozmiar</string>
     <string name="courses">Kursy</string>
     <string name="ungrouped_channels">Niepogrupowane</string>
-    <string name="welcome">Witamy w LibreTube! Aby rozpocząć, wybierz tryb synchronizacji poniżej aby móc synchronizować dane użytkownika między urządzeniami.</string>
+    <string name="welcome">Witamy w GenTube! Aby rozpocząć, wybierz tryb synchronizacji poniżej aby móc synchronizować dane użytkownika między urządzeniami.</string>
     <string name="choose_instance">Najpierw wybiesz i stancję!</string>
     <string name="load_data_from">Załaduj dane z YouTube</string>
     <string name="load_data_from_local">Bezpośrednio z YouTube</string>
     <string name="load_data_from_piped">przez Piped (przestarzałe)</string>
-    <string name="libretube_sync_server">Serwer synchronizacji LibreTube</string>
+    <string name="libretube_sync_server">Serwer synchronizacji GenTube</string>
     <string name="data_synchronization">Synchronizacja danych</string>
     <string name="sync_server_type">Synchronizuj dane użytkownika (subskrypcje, listy odtwarzania) przez</string>
-    <string name="sync_server_url">URL serwera synchronizacji LibreTube</string>
+    <string name="sync_server_url">URL serwera synchronizacji GenTube</string>
     <string name="export">Eksportuj</string>
     <string name="exporting">Eksportowanie w trakcie…</string>
     <string name="account">Konto</string>
@@ -567,6 +567,6 @@
         <item quantity="other">%d min</item>
     </plurals>
     <string name="long_press_fast_forward">Przewiń do przodu przy długim naciśnięciu</string>
-    <string name="sync_type_summary_libretube">Przechowuj dane playlist i subskrypcji na serwerze synchronizacji LibreTube (%1$s). Pozwala to na zalogowanie się na swoje konto na dowolnym innym urządzeniu, aby mieć dostęp do subskrypcji i playlist. Zastrzeżenie dotyczące prywatności: Dane użytkowników są pseudonimizowane po stronie serwera, ale nie szyfrowane end-to-end. Z wyboru możesz także hostować własną wersję serwera, ale zazwyczaj oficjalny serwer powinien wystarczyć.</string>
+    <string name="sync_type_summary_libretube">Przechowuj dane playlist i subskrypcji na serwerze synchronizacji GenTube (%1$s). Pozwala to na zalogowanie się na swoje konto na dowolnym innym urządzeniu, aby mieć dostęp do subskrypcji i playlist. Zastrzeżenie dotyczące prywatności: Dane użytkowników są pseudonimizowane po stronie serwera, ale nie szyfrowane end-to-end. Z wyboru możesz także hostować własną wersję serwera, ale zazwyczaj oficjalny serwer powinien wystarczyć.</string>
     <string name="sync_type_summary_piped">Tylko eksperci, wycofane: \nPrzechowuj dane o playlistach i subskrypcjach na Piped (%1$s). Ponieważ Piped nie ma już publicznych instancji, musisz hostować własną instancję Piped.</string>
 </resources>

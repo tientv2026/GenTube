@@ -23,13 +23,12 @@
 
     </com.github.libretube.ui.views.CustomSwipeToRefresh>
 
-    <com.google.android.material.loadingindicator.LoadingIndicator
-        android:id="@+id/progressBar"
-        android:layout_width="wrap_content"
+    <include
+        android:id="@+id/skeleton"
+        layout="@layout/view_skeleton_list"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintLeft_toLeftOf="parent"
-        app:layout_constraintRight_toRightOf="parent"
+        android:visibility="gone"
         app:layout_constraintTop_toTopOf="parent" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

@@ -7,6 +7,11 @@ import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import com.github.libretube.sync.SyncEngine
+import com.github.libretube.sync.SyncReason
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.RecyclerView
 import com.github.libretube.R
@@ -20,9 +25,18 @@ import com.github.libretube.databinding.FragmentHomeBinding
 import com.github.libretube.db.obj.PlaylistBookmark
 import com.github.libretube.enums.PlaylistType
 import com.github.libretube.helpers.PreferenceHelper
+import com.github.libretube.util.HiddenVideos
+import com.github.libretube.util.withoutHidden
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
 import com.github.libretube.ui.activities.SettingsActivity
 import com.github.libretube.ui.adapters.CarouselPlaylist
 import com.github.libretube.ui.adapters.CarouselPlaylistAdapter
+import com.github.libretube.ui.adapters.PlaylistBookmarkAdapter
+import com.github.libretube.ui.adapters.VideosAdapter
+import com.github.libretube.ui.activities.MainActivity
+import com.github.libretube.databinding.LibrarySectionHeaderBinding
+import androidx.annotation.StringRes
 import com.github.libretube.ui.adapters.VideoCardsAdapter
 import com.github.libretube.ui.models.HomeViewModel
 import com.github.libretube.ui.models.SubscriptionsViewModel
@@ -42,21 +56,17 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
     private val subscriptionsViewModel: SubscriptionsViewModel by activityViewModels()
     private val trendsViewModel: TrendsViewModel by activityViewModels()
 
-    private val trendingAdapter = VideoCardsAdapter()
-    private val feedAdapter = VideoCardsAdapter(columnWidthDp = 250f)
-    private val watchingAdapter = VideoCardsAdapter(columnWidthDp = 250f)
-    private val bookmarkAdapter = CarouselPlaylistAdapter(PlaylistType.PUBLIC)
+    private val trendingAdapter = VideoCardsAdapter(columnWidthDp = CARD_WIDTH_DP)
+    private val feedAdapter = VideosAdapter(compact = true)
+    private val watchingAdapter = VideoCardsAdapter(columnWidthDp = CARD_WIDTH_DP)
+    private val bookmarkAdapter = PlaylistBookmarkAdapter()
     private val playlistAdapter = CarouselPlaylistAdapter(PlaylistType.PRIVATE)
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         _binding = FragmentHomeBinding.bind(view)
         super.onViewCreated(view, savedInstanceState)
 
-        binding.bookmarksRV.layoutManager = CarouselLayoutManager(UncontainedCarouselStrategy())
         binding.playlistsRV.layoutManager = CarouselLayoutManager(UncontainedCarouselStrategy())
-
-        val bookmarksSnapHelper = CarouselSnapHelper()
-        bookmarksSnapHelper.attachToRecyclerView(binding.bookmarksRV)
 
         val playlistsSnapHelper = CarouselSnapHelper()
         playlistsSnapHelper.attachToRecyclerView(binding.playlistsRV)
@@ -71,39 +81,38 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
                 super.onItemRangeRemoved(positionStart, itemCount)
                 if (itemCount == 0) {
                     binding.playlistsRV.isGone = true
-                    binding.playlistsTV.isGone = true
+                    binding.playlistsHeader.root.isGone = true
                 }
             }
         })
         binding.watchingRV.adapter = watchingAdapter
 
+        // sections stay hidden until their data arrives (hidden sections are never loaded)
+        listOf(
+            binding.watchingHeader, binding.featuredHeader, binding.trendingHeader,
+            binding.bookmarksHeader, binding.playlistsHeader
+        ).forEach { it.root.isGone = true }
+
+        setupHeaders()
+
         with(homeViewModel) {
             trending.observe(viewLifecycleOwner, ::showTrending)
-            feed.observe(viewLifecycleOwner, ::showFeed)
+            feed.observe(viewLifecycleOwner) { showFeed(it) }
             bookmarks.observe(viewLifecycleOwner, ::showBookmarks)
             playlists.observe(viewLifecycleOwner, ::showPlaylists)
             continueWatching.observe(viewLifecycleOwner, ::showContinueWatching)
             isLoading.observe(viewLifecycleOwner, ::updateLoading)
         }
 
-        binding.featuredTV.setOnClickListener {
-            findNavController().navigate(R.id.action_homeFragment_to_subscriptionsFragment)
+        // "Không quan tâm" (also its Undo) takes a video out of / back into this section
+        viewLifecycleOwner.lifecycleScope.launch {
+            HiddenVideos.store.ensureLoaded()
+            showFeed(homeViewModel.feed.value) // the feed may have arrived before the ids did
+            HiddenVideos.store.ids.drop(1).collect { showFeed(homeViewModel.feed.value) }
         }
 
-        binding.watchingTV.setOnClickListener {
-            findNavController().navigate(R.id.action_homeFragment_to_watchHistoryFragment)
-        }
-
-        binding.trendingTV.setOnClickListener {
-            findNavController().navigate(R.id.action_homeFragment_to_trendsFragment)
-        }
-
-        binding.playlistsTV.setOnClickListener {
-            findNavController().navigate(R.id.action_homeFragment_to_libraryFragment)
-        }
-
-        binding.bookmarksTV.setOnClickListener {
-            findNavController().navigate(R.id.action_homeFragment_to_libraryFragment)
+        binding.featuredFindChannels.setOnClickListener {
+            (activity as? MainActivity)?.openSearch()
         }
 
         binding.refresh.setOnRefreshListener {
@@ -156,6 +165,12 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         binding.changeInstance.setOnClickListener {
             redirectToIntentSettings()
         }
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                SyncEngine.changes.collect { homeViewModel.reloadUserData() }
+            }
+        }
     }
 
     override fun onResume() {
@@ -169,6 +184,12 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
 
         if (homeViewModel.loadedSuccessfully.value == false || isTrendingRegionChanged) {
             fetchHomeFeed()
+        } else if (homeViewModel.feed.value?.isEmpty() == true &&
+            subscriptionsViewModel.videoFeed.value?.isNotEmpty() == true
+        ) {
+            // the user subscribed (and the subscriptions feed was loaded) while Home was empty:
+            // only the feed section needs a reload, not the whole page
+            homeViewModel.reloadFeed(subscriptionsViewModel)
         }
     }
 
@@ -190,6 +211,34 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         )
     }
 
+    /** Titles, "Tất cả"/history actions of the four v2 sections + the kept "Playlist của tôi". */
+    private fun setupHeaders() {
+        fun seeAll(header: LibrarySectionHeaderBinding, @StringRes title: Int, destination: Int) {
+            header.sectionTitle.setText(title)
+            header.sectionAction.apply {
+                isVisible = true
+                setText(R.string.library_see_all)
+                setOnClickListener { findNavController().navigate(destination) }
+            }
+        }
+
+        // Xem tiếp: the action is the history icon, not a text button
+        binding.watchingHeader.sectionTitle.setText(R.string.library_continue)
+        binding.watchingHeader.sectionAction.apply {
+            isVisible = true
+            text = ""
+            setIconResource(R.drawable.ic_history)
+            contentDescription = getString(R.string.watch_history)
+            setOnClickListener {
+                findNavController().navigate(R.id.action_homeFragment_to_watchHistoryFragment)
+            }
+        }
+        seeAll(binding.featuredHeader, R.string.featured, R.id.action_homeFragment_to_subscriptionsFragment)
+        seeAll(binding.trendingHeader, R.string.trending, R.id.action_homeFragment_to_trendsFragment)
+        seeAll(binding.bookmarksHeader, R.string.bookmarks, R.id.action_homeFragment_to_libraryFragment)
+        seeAll(binding.playlistsHeader, R.string.playlists, R.id.action_homeFragment_to_libraryFragment)
+    }
+
     private fun showTrending(trends: Pair<TrendingCategory, TrendsViewModel.TrendingStreams>?) {
         if (trends == null) return
         val (category, trendingStreams) = trends
@@ -202,36 +251,33 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
             TrendsViewModel.TrendingStreams(region, trendingStreams.streams)
         )
 
-        makeVisible(binding.trendingRV, binding.trendingTV)
+        makeVisible(binding.trendingRV, binding.trendingHeader.root, binding.trendingOptions)
         trendingAdapter.submitList(trendingStreams.streams.take(10))
     }
 
     private fun showFeed(streamItems: List<StreamItem>?) {
         if (streamItems == null) return
 
-        makeVisible(binding.featuredRV, binding.featuredTV)
-        val feedVideos = streamItems.take(20)
-
+        val feedVideos = withoutHidden(streamItems, HiddenVideos.store.ids.value).take(FEED_LIMIT)
+        binding.featuredHeader.root.isVisible = true
+        binding.featuredRV.isVisible = feedVideos.isNotEmpty()
+        binding.featuredEmpty.isVisible = feedVideos.isEmpty()
         feedAdapter.submitList(feedVideos)
     }
 
     private fun showBookmarks(bookmarks: List<PlaylistBookmark>?) {
         if (bookmarks == null) return
 
-        makeVisible(binding.bookmarksTV, binding.bookmarksRV)
-        bookmarkAdapter.submitList(bookmarks.map { bookmark ->
-            CarouselPlaylist(
-                id = bookmark.playlistId,
-                title = bookmark.playlistName,
-                thumbnail = bookmark.thumbnailUrl
-            )
-        })
+        binding.bookmarksHeader.root.isVisible = true
+        binding.bookmarksRV.isVisible = bookmarks.isNotEmpty()
+        binding.bookmarksEmpty.isVisible = bookmarks.isEmpty()
+        bookmarkAdapter.submitList(bookmarks)
     }
 
     private fun showPlaylists(playlists: List<Playlists>?) {
         if (playlists == null) return
 
-        makeVisible(binding.playlistsRV, binding.playlistsTV)
+        makeVisible(binding.playlistsRV, binding.playlistsHeader.root)
         playlistAdapter.submitList(playlists.map { playlist ->
             CarouselPlaylist(
                 id = playlist.id!!,
@@ -244,7 +290,9 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
     private fun showContinueWatching(unwatchedVideos: List<StreamItem>?) {
         if (unwatchedVideos == null) return
 
-        makeVisible(binding.watchingRV, binding.watchingTV)
+        binding.watchingHeader.root.isVisible = true
+        binding.watchingRV.isVisible = unwatchedVideos.isNotEmpty()
+        binding.watchingEmpty.isVisible = unwatchedVideos.isEmpty()
         watchingAdapter.submitList(unwatchedVideos)
     }
 
@@ -257,13 +305,15 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
     }
 
     private fun showLoading() {
-        binding.progress.isVisible = !binding.refresh.isRefreshing
+        // first load: skeleton rows; later refreshes keep the content (dimmed) on screen
+        val firstLoad = !binding.scroll.isVisible
+        binding.skeleton.root.isVisible = firstLoad
         binding.nothingHere.isVisible = false
         binding.scroll.alpha = 0.3f
     }
 
     private fun hideLoading() {
-        binding.progress.isVisible = false
+        binding.skeleton.root.isVisible = false
         binding.refresh.isRefreshing = false
 
         val hasContent = homeViewModel.loadedSuccessfully.value == true
@@ -306,5 +356,10 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
 
     private fun makeVisible(vararg views: View) {
         views.forEach { it.isVisible = true }
+    }
+
+    private companion object {
+        const val CARD_WIDTH_DP = 174f
+        const val FEED_LIMIT = 6
     }
 }

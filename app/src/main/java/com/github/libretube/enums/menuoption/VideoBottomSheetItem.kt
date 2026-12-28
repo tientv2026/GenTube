@@ -39,7 +39,7 @@ sealed class VideoBottomSheetItem(
     )
 
     data object AddToPlaylist : VideoBottomSheetItem(
-        titleStringRes = R.string.addToPlaylist,
+        titleStringRes = R.string.save_to_playlist,
         drawableRes = R.drawable.ic_playlist_add,
     )
 
@@ -51,5 +51,10 @@ sealed class VideoBottomSheetItem(
     data object Share : VideoBottomSheetItem(
         titleStringRes = R.string.share,
         drawableRes = R.drawable.ic_share,
+    )
+
+    data object NotInterested : VideoBottomSheetItem(
+        titleStringRes = R.string.not_interested,
+        drawableRes = R.drawable.ic_close,
     )
 }

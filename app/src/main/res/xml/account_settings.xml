@@ -2,26 +2,38 @@
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
-    <PreferenceCategory android:title="@string/data_synchronization">
-        <com.github.libretube.ui.views.ButtonGroupPreference
-            android:icon="@drawable/ic_region"
-            android:title="@string/sync_server_type"
+    <!-- B3: the cards and the status row start at the screen margin, so their headings do too
+         ("Lịch sử" keeps the indent of every other settings screen: its rows have icons) -->
+    <PreferenceCategory
+        android:title="@string/storage_place_title"
+        app:iconSpaceReserved="false">
+
+        <com.github.libretube.ui.preferences.StorageChoicePreference
             android:key="sync_server"
-            app:defaultValue="none"
-            app:optionEntries="@array/syncProvider"
-            app:optionValues="@array/syncProviderValue" />
+            android:persistent="false" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:title="@string/data_synchronization"
+        app:iconSpaceReserved="false">
+
+        <Preference
+            android:layout="@layout/preference_account_status"
+            android:selectable="false"
+            app:key="account_status" />
 
         <ListPreference
             android:icon="@drawable/ic_server"
             app:defaultValue="https://pipedapi.kavin.rocks"
             app:key="selectAuthInstance"
-            app:title="@string/auth_instances" />
+            app:title="@string/settings_server_address" />
 
         <EditTextPreference
             app:icon="@drawable/ic_server"
-            app:defaultValue="https://sync.libretube.dev"
+            app:defaultValue="https://gentube-sync.tientv.xyz"
             app:key="libretube_sync_server_url"
-            app:title="@string/sync_server_url"
+            app:title="@string/settings_server_address"
             app:useSimpleSummaryProvider="true"/>
 
         <Preference
@@ -37,8 +49,9 @@
 
         <Preference
             android:icon="@drawable/ic_reset"
+            app:isPreferenceVisible="false"
             app:key="delete_account"
-            app:title="@string/deleteAccount" />
+            app:title="@string/settings_delete_account" />
 
     </PreferenceCategory>
 

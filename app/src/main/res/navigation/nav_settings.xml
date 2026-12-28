@@ -12,7 +12,7 @@
     <fragment
         android:id="@+id/dataManagementSettings"
         android:name="com.github.libretube.ui.preferences.DataManagementSettings"
-        android:label="@string/account" />
+        android:label="@string/settings_account_sync" />
 
     <fragment
         android:id="@+id/generalSettings"
@@ -30,7 +30,7 @@
     <fragment
         android:id="@+id/backupRestoreSettings"
         android:name="com.github.libretube.ui.preferences.BackupRestoreSettings"
-        android:label="@string/backup_restore" />
+        android:label="@string/settings_import_export" />
     <fragment
         android:id="@+id/notificationSettings"
         android:name="com.github.libretube.ui.preferences.NotificationSettings"
@@ -39,6 +39,10 @@
         android:id="@+id/playerSettings"
         android:name="com.github.libretube.ui.preferences.PlayerSettings"
         android:label="@string/player" />
+    <fragment
+        android:id="@+id/aboutSettings"
+        android:name="com.github.libretube.ui.preferences.AboutSettings"
+        android:label="@string/about" />
     <fragment
         android:id="@+id/sponsorBlockSettings"
         android:name="com.github.libretube.ui.preferences.SponsorBlockSettings"
@@ -108,5 +112,12 @@
         app:popEnterAnim="@animator/nav_default_pop_enter_anim"
         app:popExitAnim="@animator/nav_default_pop_exit_anim" />
 
+    <action
+        android:id="@+id/action_global_aboutSettings"
+        app:destination="@id/aboutSettings"
+        app:enterAnim="@animator/nav_default_enter_anim"
+        app:exitAnim="@animator/nav_default_exit_anim"
+        app:popEnterAnim="@animator/nav_default_pop_enter_anim"
+        app:popExitAnim="@animator/nav_default_pop_exit_anim" />
 
 </navigation>

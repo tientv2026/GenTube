@@ -7,7 +7,11 @@
     android:layout_height="match_parent"
     app:layoutDescription="@xml/player_scene">
 
-    <ScrollView
+    <!-- v2: NestedScrollView so the vertical related list is measured at full height
+         (a plain ScrollView hands RecyclerView a size hint and it only lays out one screen).
+         Nested scrolling is turned off in PlayerFragment (setting it here crashes inflation)
+         so scrolling never drives the MotionLayout transition. -->
+    <androidx.core.widget.NestedScrollView
         android:id="@+id/player_scrollView"
         android:layout_width="match_parent"
         android:layout_height="0dp"
@@ -24,63 +28,99 @@
             android:layout_height="wrap_content"
             android:orientation="vertical">
 
+            <LinearLayout
+                android:id="@+id/player_links"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:paddingHorizontal="8dp"
+                android:paddingTop="4dp">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/player_chapters"
+                    style="@style/Widget.Material3.Button.TextButton.Icon"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="@string/chapters"
+                    android:textSize="14sp"
+                    android:visibility="gone"
+                    android:textColor="@color/gentube_text_red"
+                    app:icon="@drawable/ic_list"
+                    app:iconPadding="6dp"
+                    app:iconSize="18dp"
+                    app:iconTint="@color/gentube_text_red" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/player_queue"
+                    style="@style/Widget.Material3.Button.TextButton.Icon"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:visibility="gone"
+                    android:minHeight="48dp"
+                    android:text="@string/queue"
+                    android:textSize="14sp"
+                    android:textColor="@color/gentube_text_red"
+                    app:icon="@drawable/ic_queue"
+                    app:iconPadding="6dp"
+                    app:iconSize="18dp"
+                    app:iconTint="@color/gentube_text_red" />
+
+            </LinearLayout>
+
             <com.github.libretube.ui.views.DescriptionLayout
                 android:id="@+id/descriptionLayout"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:animateLayoutChanges="true" />
 
-            <HorizontalScrollView
+            <!-- v3: five equal action cells under the title (spec 1) -->
+            <LinearLayout
+                android:id="@+id/optionsLL"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:paddingBottom="10dp"
-                android:scrollbars="none">
+                android:layout_marginHorizontal="12dp"
+                android:layout_marginBottom="10dp"
+                android:background="@drawable/bg_player_actions"
+                android:orientation="horizontal"
+                android:padding="2dp">
 
-                <LinearLayout
-                    android:id="@+id/optionsLL"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:paddingHorizontal="2dp">
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/relPlayer_share"
+                    style="@style/Widget.GenTube.PlayerAction"
+                    android:contentDescription="@string/player_action_share_full"
+                    android:text="@string/share"
+                    app:icon="@drawable/ic_share" />
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/relPlayer_share"
-                        style="@style/PlayerActionsButton"
-                        android:text="@string/share"
-                        app:icon="@drawable/ic_share" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/relPlayer_download"
+                    style="@style/Widget.GenTube.PlayerAction"
+                    android:contentDescription="@string/player_action_download_full"
+                    android:text="@string/download"
+                    app:icon="@drawable/ic_download" />
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/relPlayer_download"
-                        style="@style/PlayerActionsButton"
-                        android:text="@string/download"
-                        app:icon="@drawable/ic_download" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/relPlayer_save"
+                    style="@style/Widget.GenTube.PlayerAction"
+                    android:contentDescription="@string/player_action_save_full"
+                    android:text="@string/save"
+                    app:icon="@drawable/ic_bookmark_outlined" />
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/relPlayer_save"
-                        style="@style/PlayerActionsButton"
-                        android:text="@string/save"
-                        app:icon="@drawable/ic_save" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/relPlayer_background"
+                    style="@style/Widget.GenTube.PlayerAction"
+                    android:contentDescription="@string/player_action_listen_full"
+                    android:text="@string/player_action_listen"
+                    app:icon="@drawable/ic_headphones" />
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/relPlayer_background"
-                        style="@style/PlayerActionsButton"
-                        android:text="@string/audio"
-                        app:icon="@drawable/ic_headphones" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/relPlayer_screenshot"
+                    style="@style/Widget.GenTube.PlayerAction"
+                    android:contentDescription="@string/player_action_capture_full"
+                    android:text="@string/player_action_capture"
+                    app:icon="@drawable/ic_camera" />
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/relPlayer_pip"
-                        style="@style/PlayerActionsButton"
-                        android:text="@string/pip"
-                        app:icon="@drawable/ic_open" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/relPlayer_screenshot"
-                        style="@style/PlayerActionsButton"
-                        android:text="@string/screenshot"
-                        app:icon="@drawable/ic_copy" />
-                </LinearLayout>
-
-            </HorizontalScrollView>
+            </LinearLayout>
 
             <LinearLayout
                 android:id="@+id/player_channel"
@@ -153,18 +193,19 @@
 
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/related_rec_view"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content" />
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:nestedScrollingEnabled="false" />
 
         </LinearLayout>
 
-    </ScrollView>
+    </androidx.core.widget.NestedScrollView>
 
     <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/main_container"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:background="?attr/colorSurfaceContainerLow"
+        android:background="?attr/colorSurfaceContainerHigh"
         app:layout_constraintDimensionRatio="16:9"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
@@ -217,9 +258,11 @@
         android:layout_height="wrap_content"
         android:alpha="0"
         android:ellipsize="end"
-        android:maxLines="1"
+        android:maxLines="2"
         android:paddingHorizontal="8dp"
-        android:paddingVertical="15dp"
+        android:paddingVertical="4dp"
+        android:textColor="?android:attr/textColorPrimary"
+        android:textSize="14sp"
         android:visibility="gone"
         app:layout_constraintBottom_toBottomOf="@+id/play_imageView"
         app:layout_constraintEnd_toStartOf="@+id/play_imageView"

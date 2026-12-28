@@ -3,12 +3,16 @@ package com.github.libretube.ui.tools
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
-import android.os.Process
 import android.text.format.DateUtils
+import android.util.Log
+import android.widget.Toast
+import androidx.media3.session.MediaController
+import com.github.libretube.BuildConfig
 import com.github.libretube.R
 import com.github.libretube.helpers.BackgroundHelper
 import com.github.libretube.helpers.ContextHelper
 import com.github.libretube.ui.base.BaseActivity
+import com.github.libretube.util.OrderedTargetQueue
 import com.google.android.material.snackbar.Snackbar
 import java.util.Timer
 import kotlin.concurrent.scheduleAtFixedRate
@@ -19,7 +23,10 @@ object SleepTimer {
     private const val FADE_OUT_START_SECONDS = 10L
     private const val SNACKBAR_START_SECONDS = 5L
     private const val MAX_VOLUME = 1.0f
-    private const val CLOSE_DELAY = 500L // Pause before closing
+    private const val CLOSE_DELAY = 500L // Pause before stopping playback
+    private const val STOPPED_MESSAGE_DURATION = 2600 // spec: normal messages ~2.6 s
+    private const val VOLUME_CHECK_DELAY = 3000L // debug builds: read back the volume after a stop
+    private const val TAG = "GenTubeSleep"
 
     var timeLeftMillis: Long = 0L
         private set
@@ -27,9 +34,19 @@ object SleepTimer {
     private var snackBar: Snackbar? = null
     private val handler = Handler(Looper.getMainLooper())
 
+    /** Not cleared by [cleanup], so a pending controller connection still reaches its queue. */
+    private val connectHandler = Handler(Looper.getMainLooper())
 
     /**
-     * Start the sleep timer that will close the app after the specified delay
+     * One controller for the whole timer run, so fade / mute / stop reach the player in order.
+     * (One controller per call, as before, could deliver a late "volume 0" after the restore.)
+     * Main thread only.
+     */
+    private var playerQueue: OrderedTargetQueue<MediaController>? = null
+
+
+    /**
+     * Start the sleep timer that pauses playback after the specified delay
      *
      * @param context This must not be the applicationContext, but an activity context!
      * @param delayInMinutes The delay in minutes before the timer ends
@@ -54,8 +71,29 @@ object SleepTimer {
     fun stop(context: Context) {
         cleanup()
         handler.post {
-            BackgroundHelper.setVolume(context, MAX_VOLUME)
+            closePlayer(context) { it.volume = MAX_VOLUME }
         }
+    }
+
+    private fun player(context: Context): OrderedTargetQueue<MediaController> {
+        playerQueue?.let { return it }
+        val queue = OrderedTargetQueue<MediaController> { it.release() }
+        playerQueue = queue
+        BackgroundHelper.startCurrentMediaService(context) { controller ->
+            connectHandler.post { queue.attach(controller) }
+        }
+        return queue
+    }
+
+    private fun setPlayerVolume(context: Context, volume: Float) {
+        player(context).run { it.volume = volume.coerceIn(0f, MAX_VOLUME) }
+    }
+
+    /** Run [finalOp] after everything queued so far, then release the controller. */
+    private fun closePlayer(context: Context, finalOp: (MediaController) -> Unit) {
+        val queue = player(context)
+        playerQueue = null
+        queue.close(finalOp)
     }
 
 
@@ -69,7 +107,7 @@ object SleepTimer {
             val progress = (timeLeftMillis / fadeOutDuration.toFloat()).coerceIn(0f, 1f)
             val volume = progress.pow(2.0f) // Quadratic curve for natural fade
             handler.post {
-                BackgroundHelper.setVolume(context, volume)
+                setPlayerVolume(context, volume)
             }
         }
 
@@ -86,13 +124,15 @@ object SleepTimer {
             }
         }
 
-        // Close app with a pause after fade out completes
+        // Stop playback with a pause after fade out completes (spec 4.1: "Hẹn giờ dừng phát")
         if (timeLeftMillis <= 0) {
+            timer?.cancel()
+            timer = null
             handler.post {
-                BackgroundHelper.setVolume(context, 0.0f)
+                setPlayerVolume(context, 0.0f)
             }
             handler.postDelayed({
-                closeApp(context)
+                stopPlayback(context)
             }, CLOSE_DELAY)
         }
     }
@@ -116,12 +156,45 @@ object SleepTimer {
         }
     }
 
-    private fun closeApp(context: Context) {
-        val activity = context.let { ContextHelper.tryUnwrapActivity<BaseActivity>(it) }
+    /**
+     * Pause the player, restore its volume and tell the user "Đã dừng theo hẹn giờ".
+     * (LibreTube used to kill the whole app here.)
+     */
+    private fun stopPlayback(context: Context) {
+        cleanup()
+        // same controller as the fade, so the restore can't be overtaken by a late "volume 0"
+        closePlayer(context) { controller ->
+            controller.pause()
+            controller.volume = MAX_VOLUME
+        }
+        if (BuildConfig.DEBUG) logPlayerVolumeLater(context)
 
-        activity?.finishAffinity()
-        activity?.finish()
-        Process.killProcess(Process.myPid())
+        val activity = ContextHelper.tryUnwrapActivity<BaseActivity>(context)?.takeIf {
+            !it.isFinishing && !it.isDestroyed
+        }
+        if (activity != null) {
+            Snackbar.make(
+                activity.window.decorView.rootView,
+                R.string.sleep_timer_stopped,
+                STOPPED_MESSAGE_DURATION
+            ).show()
+        } else {
+            Toast.makeText(
+                context.applicationContext,
+                R.string.sleep_timer_stopped,
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
+    /** Debug builds: read the player's volume back through a fresh controller after a stop. */
+    private fun logPlayerVolumeLater(context: Context) {
+        connectHandler.postDelayed({
+            BackgroundHelper.startCurrentMediaService(context) { controller ->
+                Log.d(TAG, "volume after sleep stop: ${controller.volume}")
+                controller.release()
+            }
+        }, VOLUME_CHECK_DELAY)
     }
 
     private fun cleanup() {

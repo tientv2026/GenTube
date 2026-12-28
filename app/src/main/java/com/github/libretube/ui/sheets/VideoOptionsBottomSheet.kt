@@ -1,6 +1,8 @@
 package com.github.libretube.ui.sheets
 
 import android.os.Bundle
+import android.widget.Toast
+import androidx.annotation.StringRes
 import androidx.core.os.bundleOf
 import androidx.fragment.app.setFragmentResult
 import androidx.lifecycle.lifecycleScope
@@ -24,10 +26,13 @@ import com.github.libretube.obj.ShareData
 import com.github.libretube.parcelable.PlayerData
 import com.github.libretube.repo.UserDataRepositoryHelper
 import com.github.libretube.ui.activities.MainActivity
-import com.github.libretube.ui.dialogs.AddToPlaylistDialog
+import com.github.libretube.ui.extensions.anchorAboveBottomNav
 import com.github.libretube.ui.fragments.SubscriptionsFragment
+import com.github.libretube.util.HiddenVideos
 import com.github.libretube.util.PlayingQueue
 import com.github.libretube.util.PlayingQueueMode
+import com.github.libretube.util.safeIoScope
+import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -59,12 +64,7 @@ class VideoOptionsBottomSheet : BaseBottomSheet() {
             }
             // Add Video to Playlist Dialog
             VideoBottomSheetItem.AddToPlaylist -> {
-                AddToPlaylistDialog().apply {
-                    arguments = bundleOf(IntentData.videoInfo to streamItem)
-                }.show(
-                    parentFragmentManager,
-                    AddToPlaylistDialog::class.java.name
-                )
+                SaveToPlaylistSheet.open(parentFragmentManager, streamItem)
             }
 
             VideoBottomSheetItem.Download -> {
@@ -90,11 +90,16 @@ class VideoOptionsBottomSheet : BaseBottomSheet() {
             }
 
             VideoBottomSheetItem.PlayNext -> {
+                // nothing is playing: the video itself starts and becomes the queue
+                if (startIfNothingPlaying(videoId)) return
                 PlayingQueue.addAsNext(streamItem)
+                toast(R.string.queue_play_next_done)
             }
 
             VideoBottomSheetItem.AddToQueue -> {
+                if (startIfNothingPlaying(videoId)) return
                 PlayingQueue.add(streamItem)
+                toast(R.string.queue_added)
             }
 
             VideoBottomSheetItem.MarkAsWatched -> {
@@ -127,11 +132,14 @@ class VideoOptionsBottomSheet : BaseBottomSheet() {
                         ?.firstOrNull() as? SubscriptionsFragment
                     fragment?.removeItem(videoId)
                 }
+                toast(R.string.marked_as_watched_done)
                 setFragmentResult(
                     VIDEO_OPTIONS_SHEET_REQUEST_KEY,
                     bundleOf(IS_VIDEO_WATCHED to true)
                 )
             }
+
+            VideoBottomSheetItem.NotInterested -> hideFromFeed(videoId)
 
             VideoBottomSheetItem.MarkAsUnwatched -> {
                 withContext(Dispatchers.IO) {
@@ -151,6 +159,40 @@ class VideoOptionsBottomSheet : BaseBottomSheet() {
         }
     }
 
+    /**
+     * The queue only survives while a player runs (opening a video clears it), so with an empty
+     * queue "add to queue" / "play next" starts this video instead, as a row tap would.
+     */
+    private suspend fun startIfNothingPlaying(videoId: String): Boolean {
+        if (PlayingQueue.isNotEmpty()) return false
+        withContext(Dispatchers.Main) {
+            NavigationHelper.navigateVideo(requireContext(), playerData = PlayerData(videoId = videoId))
+        }
+        return true
+    }
+
+    private suspend fun toast(@StringRes message: Int) = withContext(Dispatchers.Main) {
+        context?.let { Toast.makeText(it, message, Toast.LENGTH_SHORT).show() }
+    }
+
+    /** "Không quan tâm": hides the video from the feeds, with an Undo that removes the row again. */
+    private suspend fun hideFromFeed(videoId: String) {
+        val activity = activity ?: return
+        // the writes must outlive this sheet, which is dismissed right after the option runs
+        val scope = safeIoScope()
+        HiddenVideos.store.hide(videoId)
+        withContext(Dispatchers.Main) {
+            Snackbar.make(
+                activity.findViewById(android.R.id.content),
+                R.string.hidden_from_feed,
+                UNDO_DURATION_MS
+            )
+                .anchorAboveBottomNav(activity)
+                .setAction(R.string.undo) { scope.launch { HiddenVideos.store.unhide(videoId) } }
+                .show()
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         streamItem = arguments?.parcelable(IntentData.streamItem)!!
         val playlistId = arguments?.getString(IntentData.playlistId)
@@ -159,11 +201,12 @@ class VideoOptionsBottomSheet : BaseBottomSheet() {
 
         setTitle(streamItem.title)
 
-        var optionsList = buildList {
+        var optionsList = ordered(buildList {
             add(VideoBottomSheetItem.AddToPlaylist)
             if (!streamItem.isLive) add(VideoBottomSheetItem.Download)
             add(VideoBottomSheetItem.Share)
-        }
+            add(VideoBottomSheetItem.NotInterested)
+        })
 
         setItems(optionsList) { which ->
             onOptionSelect(optionsList[which], videoId, playlistId)
@@ -172,7 +215,7 @@ class VideoOptionsBottomSheet : BaseBottomSheet() {
         // these options are only available for other videos than the currently playing one
         if (PlayingQueue.getCurrent()?.url?.toID() != videoId) {
             getOptionsForNotActivePlayback(videoId) { addedOptions ->
-                optionsList = addedOptions + optionsList
+                optionsList = ordered(addedOptions + optionsList)
 
                 setItems(optionsList) { which ->
                     onOptionSelect(optionsList[which], videoId, playlistId)
@@ -191,8 +234,8 @@ class VideoOptionsBottomSheet : BaseBottomSheet() {
         val optionsList: MutableList<VideoBottomSheetItem> =
             mutableListOf(VideoBottomSheetItem.PlayOnBackground)
 
-        // Check whether the player is running and add queue options
-        if (PlayingQueue.isNotEmpty() && PlayingQueue.queueMode == PlayingQueueMode.ONLINE) {
+        // queue options are always offered while the queue is used for online videos
+        if (PlayingQueue.queueMode == PlayingQueueMode.ONLINE) {
             optionsList += VideoBottomSheetItem.PlayNext
             optionsList += VideoBottomSheetItem.AddToQueue
         }
@@ -222,6 +265,24 @@ class VideoOptionsBottomSheet : BaseBottomSheet() {
     }
 
     companion object {
+        private const val UNDO_DURATION_MS = 5500
+
+        /** Spec order first; the kept LibreTube options (background play, unwatched) come after. */
+        private val OPTION_ORDER = listOf(
+            VideoBottomSheetItem.AddToQueue,
+            VideoBottomSheetItem.PlayNext,
+            VideoBottomSheetItem.AddToPlaylist,
+            VideoBottomSheetItem.Download,
+            VideoBottomSheetItem.Share,
+            VideoBottomSheetItem.MarkAsWatched,
+            VideoBottomSheetItem.NotInterested,
+            VideoBottomSheetItem.PlayOnBackground,
+            VideoBottomSheetItem.MarkAsUnwatched,
+        )
+
+        private fun ordered(options: List<VideoBottomSheetItem>) =
+            options.distinct().sortedBy { OPTION_ORDER.indexOf(it) }
+
         const val VIDEO_OPTIONS_SHEET_REQUEST_KEY = "video_options_sheet_request_key"
         const val IS_VIDEO_WATCHED = "isVideoWatched"
     }

@@ -3,11 +3,10 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <SwitchPreferenceCompat
-        android:summaryOff="@string/disabled"
-        android:summaryOn="@string/enabled"
+        android:summary="@string/settings_sb_skip_summary"
         app:defaultValue="true"
         app:key="sb_enabled_key"
-        app:title="@string/sponsorblock" />
+        app:title="@string/settings_sb_skip" />
 
     <SwitchPreferenceCompat
         android:dependency="sb_enabled_key"

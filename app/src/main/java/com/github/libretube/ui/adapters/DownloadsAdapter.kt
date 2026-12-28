@@ -1,21 +1,22 @@
 package com.github.libretube.ui.adapters
 
-import android.annotation.SuppressLint
 import android.content.Context
 import android.text.format.DateUtils
 import android.view.LayoutInflater
 import android.view.ViewGroup
+import androidx.annotation.StringRes
 import androidx.core.os.bundleOf
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.ListAdapter
+import androidx.recyclerview.widget.RecyclerView
 import com.github.libretube.R
 import com.github.libretube.constants.IntentData
-import com.github.libretube.databinding.VideoRowBinding
-import com.github.libretube.db.DatabaseHelper
+import com.github.libretube.databinding.RowDownloadBinding
+import com.github.libretube.databinding.RowDownloadHeaderBinding
 import com.github.libretube.db.obj.DownloadWithItems
+import com.github.libretube.enums.FileType
 import com.github.libretube.extensions.formatAsFileSize
-import com.github.libretube.helpers.DownloadHelper
 import com.github.libretube.helpers.ImageHelper
 import com.github.libretube.helpers.NavigationHelper
 import com.github.libretube.parcelable.PlayerData
@@ -26,89 +27,100 @@ import com.github.libretube.ui.fragments.DownloadSortingOrder
 import com.github.libretube.ui.fragments.DownloadTab
 import com.github.libretube.ui.sheets.DownloadOptionsBottomSheet
 import com.github.libretube.ui.sheets.DownloadOptionsBottomSheet.Companion.DELETE_DOWNLOAD_REQUEST_KEY
+import com.github.libretube.ui.viewholders.DownloadsHeaderViewHolder
 import com.github.libretube.ui.viewholders.DownloadsViewHolder
-import com.github.libretube.util.TextUtils
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withContext
 import kotlin.io.path.exists
 import kotlin.io.path.fileSize
+
+sealed class DownloadListItem {
+    data class Header(@StringRes val title: Int) : DownloadListItem()
+
+    /** [inProgress]: at least one file is not completely downloaded yet. */
+    data class Entry(val value: DownloadWithItems, val inProgress: Boolean) : DownloadListItem()
+}
 
 class DownloadsAdapter(
     private val context: Context,
     private val downloadTab: DownloadTab,
     private val playlistId: String?,
     private val currentSortOrder: () -> DownloadSortingOrder,
-    private val toggleDownload: (DownloadWithItems) -> Boolean
-) : ListAdapter<DownloadWithItems, DownloadsViewHolder>(DiffUtilItemCallback()) {
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): DownloadsViewHolder {
-        val binding = VideoRowBinding.inflate(
-            LayoutInflater.from(parent.context),
-            parent,
-            false
-        )
-        return DownloadsViewHolder(binding)
+    private val isActive: (DownloadWithItems) -> Boolean,
+    private val onTogglePause: (DownloadWithItems) -> Unit,
+    /** [cancelled] is true for an unfinished download, false for a finished one. */
+    private val onRemove: (DownloadWithItems, cancelled: Boolean) -> Unit,
+) : ListAdapter<DownloadListItem, RecyclerView.ViewHolder>(
+    DiffUtilItemCallback<DownloadListItem>(
+        areItemsTheSame = { a, b ->
+            when {
+                a is DownloadListItem.Header && b is DownloadListItem.Header -> a.title == b.title
+                a is DownloadListItem.Entry && b is DownloadListItem.Entry ->
+                    a.value.download.videoId == b.value.download.videoId
+
+                else -> false
+            }
+        },
+        areContentsTheSame = { a, b -> a == b }
+    )
+) {
+    /** Live byte counters of the running downloads, by download item id. */
+    private val liveDownloaded = mutableMapOf<Int, Long>()
+    private val liveTotal = mutableMapOf<Int, Long>()
+
+    fun isHeader(position: Int) = getItem(position) is DownloadListItem.Header
+
+    fun hasEntries() = currentList.any { it is DownloadListItem.Entry }
+
+    override fun getItemViewType(position: Int) = if (isHeader(position)) TYPE_HEADER else TYPE_ENTRY
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+        val inflater = LayoutInflater.from(parent.context)
+        return if (viewType == TYPE_HEADER) {
+            DownloadsHeaderViewHolder(RowDownloadHeaderBinding.inflate(inflater, parent, false))
+        } else {
+            DownloadsViewHolder(RowDownloadBinding.inflate(inflater, parent, false))
+        }
     }
 
-    @SuppressLint("SetTextI18n")
-    override fun onBindViewHolder(holder: DownloadsViewHolder, position: Int) {
-        val downloadWithItems = getItem(holder.bindingAdapterPosition)
-        val (download, items, _) = downloadWithItems
+    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+        when (val item = getItem(position)) {
+            is DownloadListItem.Header ->
+                (holder as DownloadsHeaderViewHolder).binding.groupTitle.setText(item.title)
+
+            is DownloadListItem.Entry -> bindEntry(holder as DownloadsViewHolder, item)
+        }
+    }
+
+    private fun bindEntry(holder: DownloadsViewHolder, entry: DownloadListItem.Entry) {
+        val downloadWithItems = entry.value
+        val download = downloadWithItems.download
+        val items = downloadWithItems.downloadItems
 
         holder.binding.apply {
-            fileSize.isVisible = true
-
-            channelImageContainer.isGone = true
             videoTitle.text = download.title
-            channelName.text = download.uploader
-            videoInfo.text = download.uploadDate?.let { TextUtils.localizeDate(it) }
             watchProgress.setWatchProgressLength(download.videoId, download.duration ?: 0)
-
-            val downloadSize = items.sumOf { it.downloadSize }
-            val currentSize = items.filter { it.path.exists() }.sumOf { it.path.fileSize() }
-
-            if (downloadSize == -1L) {
-                progressBar.isIndeterminate = true
-            } else {
-                progressBar.max = downloadSize.toInt()
-                progressBar.progress = currentSize.toInt()
-            }
-
-            val totalSizeInfo = if (downloadSize > 0) {
-                downloadSize.formatAsFileSize()
-            } else {
-                context.getString(R.string.unknown)
-            }
-            if (downloadSize > currentSize) {
-                downloadOverlay.isVisible = true
-                resumePauseBtn.setImageResource(R.drawable.ic_download)
-                fileSize.text = "${currentSize.formatAsFileSize()} / $totalSizeInfo"
-            } else {
-                downloadOverlay.isGone = true
-                fileSize.text = totalSizeInfo
-                thumbnailDurationCard.isVisible = true
-                download.duration?.let {
-                    thumbnailDuration.text = DateUtils.formatElapsedTime(it)
-                }
-            }
 
             download.thumbnailPath?.let { path ->
                 ImageHelper.loadImage(path.toString(), thumbnail)
             }
 
-            progressBar.setOnClickListener {
-                val isDownloading = toggleDownload(getItem(holder.bindingAdapterPosition))
+            progressGroup.isVisible = entry.inProgress
+            deleteDownload.isGone = entry.inProgress
+            thumbnailDurationCard.isGone = entry.inProgress || download.duration == null
 
-                resumePauseBtn.setImageResource(
-                    if (isDownloading) {
-                        R.drawable.ic_pause
-                    } else {
-                        R.drawable.ic_download
-                    }
-                )
+            if (entry.inProgress) {
+                videoMeta.text = download.uploader
+                renderProgress(holder, entry)
+                pauseResume.setOnClickListener {
+                    onTogglePause(downloadWithItems)
+                    // the label follows the real state from the service's next event
+                }
+                cancelDownload.setOnClickListener { onRemove(downloadWithItems, true) }
+            } else {
+                val size = items.sumOf { it.downloadSize }.takeIf { it > 0 }?.formatAsFileSize()
+                videoMeta.text = listOfNotNull(download.uploader.takeIf { it.isNotBlank() }, size)
+                    .joinToString(" · ")
+                download.duration?.let { thumbnailDuration.text = DateUtils.formatElapsedTime(it) }
+                deleteDownload.setOnClickListener { onRemove(downloadWithItems, false) }
             }
 
             root.setOnClickListener {
@@ -121,7 +133,7 @@ class DownloadsAdapter(
                 )
 
                 when (downloadTab) {
-                    DownloadTab.VIDEO, DownloadTab.PLAYLIST-> {
+                    DownloadTab.VIDEO, DownloadTab.PLAYLIST -> {
                         NavigationHelper.navigateVideo(root.context, playerData)
                     }
                     DownloadTab.AUDIO -> {
@@ -140,13 +152,7 @@ class DownloadsAdapter(
                 fragmentManager.setFragmentResultListener(
                     DELETE_DOWNLOAD_REQUEST_KEY,
                     activity
-                ) { _, _ ->
-                    // the position might have changed in the meanwhile if an other item was deleted
-                    // apparently [onBindViewHolder] is only retriggered if the item changes, but
-                    // not if the position changes (which would lead to IndexOutOfBounds here)
-                    val realPosition = currentList.indexOf(downloadWithItems)
-                    showDeleteDialog(root.context, realPosition)
-                }
+                ) { _, _ -> onRemove(downloadWithItems, entry.inProgress) }
                 DownloadOptionsBottomSheet()
                     .apply {
                         arguments = bundleOf(
@@ -161,50 +167,59 @@ class DownloadsAdapter(
         }
     }
 
-    fun showDeleteDialog(context: Context, position: Int) {
-        MaterialAlertDialogBuilder(context)
-            .setTitle(R.string.delete)
-            .setMessage(R.string.irreversible)
-            .setPositiveButton(R.string.okay) { _, _ ->
-                deleteDownload(position)
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
+    /** Bytes already on the device and total bytes of [entry]; the total is 0 if unknown. */
+    private fun bytesOf(entry: DownloadWithItems): Pair<Long, Long> {
+        var current = 0L
+        var total = 0L
+        for (item in entry.downloadItems) {
+            current += liveDownloaded[item.id]
+                ?: if (item.path.exists()) runCatching { item.path.fileSize() }.getOrDefault(0L) else 0L
+            val itemTotal = maxOf(liveTotal[item.id] ?: 0L, item.downloadSize)
+            if (itemTotal <= 0L) return current to 0L
+            total += itemTotal
+        }
+        return current to total
     }
 
-    private fun deleteDownload(position: Int) {
-        CoroutineScope(Dispatchers.IO).launch {
-            DownloadHelper.deleteDownloadIncludingFiles(getItem(position))
+    /** Updates the progress bar, "{n}% · {quality}" line and the pause/resume label of a row. */
+    fun renderProgress(holder: DownloadsViewHolder, entry: DownloadListItem.Entry) {
+        val (current, total) = bytesOf(entry.value)
+        val percent = if (total > 0) (current * 100 / total).toInt().coerceIn(0, 100) else 0
+        val quality = qualityLabel(entry.value)
 
-            withContext(Dispatchers.Main) {
-                submitList(currentList.toMutableList().also {
-                    it.removeAt(position)
-                })
+        holder.binding.apply {
+            if (total > 0) {
+                progressBar.isIndeterminate = false
+                progressBar.setProgressCompat((current * 1000 / total).toInt().coerceIn(0, 1000), false)
+            } else {
+                progressBar.isIndeterminate = true
             }
+            progressText.text = if (quality != null) {
+                context.getString(R.string.download_progress_quality, percent, quality)
+            } else {
+                context.getString(R.string.download_progress, percent)
+            }
+            pauseResume.setText(if (isActive(entry.value)) R.string.pause else R.string.resume)
         }
     }
 
-    fun deleteAllDownloads(onlyDeleteWatched: Boolean) {
-        val (toDelete, toKeep) = currentList.partition {
-            !onlyDeleteWatched || runBlocking(Dispatchers.IO) {
-                DatabaseHelper.isVideoWatched(it.download.videoId, it.download.duration ?: 0)
-            }
-        }
-
-        CoroutineScope(Dispatchers.IO).launch {
-            for (item in toDelete) {
-                DownloadHelper.deleteDownloadIncludingFiles(item)
-            }
-
-            withContext(Dispatchers.Main) {
-                submitList(toKeep)
-            }
+    /** Position of the row of the download item [itemId], after storing its live byte counts. */
+    fun onItemProgress(itemId: Int, downloaded: Long?, total: Long?): Int {
+        if (downloaded != null) liveDownloaded[itemId] = downloaded
+        if (total != null && total > 0) liveTotal[itemId] = total
+        return currentList.indexOfFirst {
+            it is DownloadListItem.Entry && it.value.downloadItems.any { item -> item.id == itemId }
         }
     }
 
-    fun restoreItem(position: Int) {
-        // moves the item back to its initial horizontal position
-        notifyItemRemoved(position)
-        notifyItemInserted(position)
+    companion object {
+        private const val TYPE_HEADER = 0
+        private const val TYPE_ENTRY = 1
+
+        fun qualityLabel(entry: DownloadWithItems): String? {
+            val items = entry.downloadItems
+            val item = items.firstOrNull { it.type == FileType.VIDEO } ?: items.firstOrNull { it.type == FileType.AUDIO }
+            return item?.quality?.takeIf { it.isNotBlank() }
+        }
     }
 }

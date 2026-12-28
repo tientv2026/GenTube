@@ -19,6 +19,9 @@ class AppearanceSettings : BasePreferenceFragment() {
         setPreferencesFromResource(R.xml.appearance_settings, rootKey)
 
         val themeToggle = findPreference<ListPreference>(PreferenceKeys.THEME_MODE)
+        themeToggle?.summaryProvider = Preference.SummaryProvider<ListPreference> {
+            "${it.entry}\n${getString(R.string.settings_dark_theme_summary)}"
+        }
         themeToggle?.setOnPreferenceChangeListener { _, _ ->
             RequireRestartDialog().show(childFragmentManager, RequireRestartDialog::class.java.name)
             true

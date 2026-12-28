@@ -1,13 +1,16 @@
 package com.github.libretube.ui.adapters
 
+import android.content.res.ColorStateList
 import android.view.LayoutInflater
 import android.view.ViewGroup
+import android.widget.ImageView
 import androidx.core.os.bundleOf
+import androidx.core.view.isVisible
 import androidx.recyclerview.widget.ListAdapter
 import com.github.libretube.R
 import com.github.libretube.api.obj.Playlists
 import com.github.libretube.constants.IntentData
-import com.github.libretube.databinding.PlaylistsRowBinding
+import com.github.libretube.databinding.LibraryPlaylistRowBinding
 import com.github.libretube.enums.PlaylistType
 import com.github.libretube.helpers.ImageHelper
 import com.github.libretube.helpers.NavigationHelper
@@ -16,6 +19,7 @@ import com.github.libretube.ui.base.BaseActivity
 import com.github.libretube.ui.sheets.PlaylistOptionsBottomSheet
 import com.github.libretube.ui.sheets.PlaylistOptionsBottomSheet.Companion.PLAYLIST_OPTIONS_REQUEST_KEY
 import com.github.libretube.ui.viewholders.PlaylistsViewHolder
+import com.google.android.material.color.MaterialColors
 
 class PlaylistsAdapter(
     private val playlistType: PlaylistType
@@ -25,7 +29,7 @@ class PlaylistsAdapter(
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): PlaylistsViewHolder {
         val layoutInflater = LayoutInflater.from(parent.context)
-        val binding = PlaylistsRowBinding.inflate(layoutInflater, parent, false)
+        val binding = LibraryPlaylistRowBinding.inflate(layoutInflater, parent, false)
         return PlaylistsViewHolder(binding)
     }
 
@@ -34,14 +38,20 @@ class PlaylistsAdapter(
         holder.binding.apply {
             // set imageview drawable as empty playlist if imageview empty
             if (playlist.thumbnail.orEmpty().split("/").size <= 4) {
-                playlistThumbnail.setImageResource(R.drawable.ic_empty_playlist)
-                playlistThumbnail
-                    .setBackgroundColor(com.google.android.material.R.attr.colorSurface)
+                playlistThumbnail.scaleType = ImageView.ScaleType.CENTER
+                playlistThumbnail.imageTintList = ColorStateList.valueOf(
+                    MaterialColors.getColor(playlistThumbnail, com.google.android.material.R.attr.colorOnSurfaceVariant)
+                )
+                playlistThumbnail.setImageResource(R.drawable.ic_playlist)
             } else {
+                playlistThumbnail.scaleType = ImageView.ScaleType.CENTER_CROP
+                playlistThumbnail.imageTintList = null
                 ImageHelper.loadImage(playlist.thumbnail, playlistThumbnail)
             }
             playlistTitle.text = playlist.name
-            playlistDescription.text = playlist.shortDescription
+            val count = playlist.videos.toInt()
+            playlistDescription.text = root.resources
+                .getQuantityString(R.plurals.library_video_count, count, count)
 
             videoCount.text = playlist.videos.toString()
 
@@ -50,6 +60,8 @@ class PlaylistsAdapter(
             }
 
             val fragmentManager = (root.context as BaseActivity).supportFragmentManager
+            playlistOptions.isVisible = true
+            playlistOptions.setOnClickListener { root.performLongClick() }
             root.setOnLongClickListener {
                 fragmentManager.setFragmentResultListener(
                     PLAYLIST_OPTIONS_REQUEST_KEY,
@@ -63,7 +75,6 @@ class PlaylistsAdapter(
                         resultBundle.getBoolean(IntentData.playlistTask)
 
                     newPlaylistDescription?.let {
-                        playlistDescription.text = it
                         playlist.shortDescription = it
                     }
 

@@ -71,7 +71,7 @@ class RenamePlaylistDialog : DialogFragment() {
                             return@launch
                         }
                         if (success) {
-                            appContext.toastFromMainDispatcher(R.string.success)
+                            appContext.toastFromMainDispatcher(R.string.playlist_renamed)
                             setFragmentResult(
                                 PLAYLIST_OPTIONS_REQUEST_KEY,
                                 bundleOf(IntentData.playlistName to newPlaylistName)

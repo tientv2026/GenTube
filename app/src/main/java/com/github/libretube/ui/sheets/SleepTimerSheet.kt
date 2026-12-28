@@ -45,10 +45,24 @@ class SleepTimerSheet : ExpandedBottomSheet(R.layout.sleep_timer_sheet) {
     }
 
     /**
-     * Setup quick-select chips for common sleep timer durations.
+     * Setup quick-select chips: Off and common sleep timer durations (spec 4.1).
      */
     private fun setupQuickSelectChips() {
-        val chipDurations = listOf(10, 20, 30, 45, 60)
+        val offChip = layoutInflater.inflate(
+            R.layout.assist_chip,
+            binding.quickSelectChips,
+            false
+        ) as Chip
+        offChip.apply {
+            setText(R.string.off)
+            setOnClickListener {
+                SleepTimer.stop(requireContext())
+                updateTimeLeftText()
+            }
+        }
+        binding.quickSelectChips.addView(offChip)
+
+        val chipDurations = listOf(15, 30, 60)
 
         chipDurations.forEach { duration ->
             val chip = layoutInflater.inflate(
@@ -85,19 +99,21 @@ class SleepTimerSheet : ExpandedBottomSheet(R.layout.sleep_timer_sheet) {
         binding.timeLeft.isVisible = isTimerRunning
         binding.stopSleepTimer.isVisible = isTimerRunning
         binding.timeInputLayout.isGone = isTimerRunning
-        binding.quickSelectContainer.isGone = isTimerRunning
+        // the chips stay visible while the timer runs, so "Off" or another duration can be picked
         binding.startSleepTimer.isGone = isTimerRunning
 
         if (!isTimerRunning) return
 
         binding.timeLeft.text = DateUtils.formatElapsedTime(SleepTimer.timeLeftMillis / 1000)
 
+        handler.removeCallbacksAndMessages(null)
         handler.postDelayed(1000) {
             updateTimeLeftText()
         }
     }
 
     override fun onDestroyView() {
+        handler.removeCallbacksAndMessages(null)
         super.onDestroyView()
         _binding = null
     }

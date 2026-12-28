@@ -2,17 +2,13 @@
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
+    <!-- Spec section 9: exactly eight rows, in this order. -->
+
     <Preference
         android:icon="@drawable/ic_settings"
         android:summary="@string/general_summary"
         app:key="general"
         app:title="@string/general" />
-
-    <Preference
-        android:icon="@drawable/ic_server"
-        app:key="account"
-        app:summary="@string/instance_summary"
-        app:title="@string/account" />
 
     <Preference
         android:icon="@drawable/ic_color"
@@ -21,22 +17,16 @@
         app:title="@string/appearance" />
 
     <Preference
-        android:icon="@drawable/ic_block"
-        app:key="sponsorblock"
-        app:summary="@string/sponsorblock_summary"
-        app:title="@string/sponsorblock" />
-
-    <Preference
         android:icon="@drawable/ic_play_filled"
         app:key="player"
         app:summary="@string/player_summary"
         app:title="@string/player" />
 
     <Preference
-        android:icon="@drawable/ic_movie"
-        app:key="audio_video"
-        app:summary="@string/audio_video_summary"
-        app:title="@string/audio_video" />
+        android:icon="@drawable/ic_block"
+        app:key="sponsorblock"
+        app:summary="@string/sponsorblock_summary"
+        app:title="@string/sponsorblock" />
 
     <Preference
         android:icon="@drawable/ic_notification"
@@ -45,24 +35,20 @@
         app:title="@string/notifications" />
 
     <Preference
+        android:icon="@drawable/ic_server"
+        app:key="account"
+        app:summary="@string/instance_summary"
+        app:title="@string/settings_account_sync" />
+
+    <Preference
         android:icon="@drawable/ic_backup"
         app:key="backup_restore"
         app:summary="@string/backup_restore_summary"
-        app:title="@string/backup_restore" />
+        app:title="@string/settings_import_export" />
 
-    <PreferenceCategory>
-
-        <Preference
-            android:icon="@drawable/ic_update"
-            app:key="update"
-            app:summary="@string/version"
-            app:title="@string/update_summary" />
-
-        <Preference
-            android:icon="@drawable/ic_info"
-            app:key="crashlog"
-            app:title="@string/crashlog"/>
-
-    </PreferenceCategory>
+    <Preference
+        android:icon="@drawable/ic_info"
+        app:key="about"
+        app:title="@string/about" />
 
 </PreferenceScreen>

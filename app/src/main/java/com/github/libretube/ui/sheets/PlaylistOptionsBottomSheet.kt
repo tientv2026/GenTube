@@ -29,6 +29,7 @@ import com.github.libretube.ui.dialogs.PlaylistDescriptionDialog
 import com.github.libretube.ui.dialogs.RenamePlaylistDialog
 import com.github.libretube.ui.preferences.BackupRestoreSettings
 import com.github.libretube.util.PlayingQueue
+import com.github.libretube.util.PlaylistSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -87,9 +88,11 @@ class PlaylistOptionsBottomSheet : BaseBottomSheet() {
                 }
 
                 playlist.relatedStreams.firstOrNull()?.let {
+                    PlayingQueue.setPlaylist(playlist.relatedStreams,
+                        PlaylistSource(playlistId, playlistType, playlist.name, playlist.thumbnailUrl, playlist.videos))
                     BackgroundHelper.playOnBackground(
                         requireContext(),
-                        PlayerData(it.url!!.toID(), playlistId = playlistId)
+                        PlayerData(it.url!!.toID(), playlistId = playlistId, keepQueue = true)
                     )
                 }
             }
@@ -125,7 +128,8 @@ class PlaylistOptionsBottomSheet : BaseBottomSheet() {
             PlayListBottomSheetItem.Delete -> {
                 val newDeletePlaylistDialog = DeletePlaylistDialog()
                 newDeletePlaylistDialog.arguments = bundleOf(
-                    IntentData.playlistId to playlistId
+                    IntentData.playlistId to playlistId,
+                    IntentData.playlistName to playlistName
                 )
                 newDeletePlaylistDialog.show(mFragmentManager, null)
             }

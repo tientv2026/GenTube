@@ -9,10 +9,13 @@ import com.github.libretube.db.DatabaseHolder
 import com.github.libretube.enums.SearchDataType
 import com.github.libretube.helpers.PreferenceHelper
 import com.github.libretube.obj.SearchDataItem
+import com.github.libretube.util.MAX_SEARCH_HISTORY
+import com.github.libretube.util.filterHistory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
@@ -29,6 +32,7 @@ class SearchViewModel : ViewModel() {
     )
 
     private val searchQuery = MutableStateFlow<String?>(null)
+    val currentQuery = searchQuery.asStateFlow()
     private val sharingStarted = SharingStarted.WhileSubscribed(replayExpirationMillis = 0L)
 
     private val isSearchSuggestionEnabled = flow {
@@ -48,8 +52,8 @@ class SearchViewModel : ViewModel() {
     @OptIn(ExperimentalCoroutinesApi::class)
     private val filteredSearchHistory = combine(searchQuery, searchHistoryList) { query, list ->
         val result =
-            if (query.isNullOrBlank()) list
-            else list.take(MAX_FILTERED_SEARCH_HISTORY).filter { it.startsWith(query) }
+            if (query.isNullOrBlank()) list.take(MAX_SEARCH_HISTORY)
+            else filterHistory(list, query).take(MAX_FILTERED_SEARCH_HISTORY)
 
         SearchDataType.HISTORY to result
     }
@@ -64,7 +68,7 @@ class SearchViewModel : ViewModel() {
                 return@combine emptyList<String>()
             }
             try {
-                MediaServiceRepository.instance.getSuggestions(query)
+                MediaServiceRepository.instance.getSuggestions(query).take(MAX_ONLINE_SUGGESTIONS)
             } catch (e: Exception) {
                 Log.e("failed to fetch suggestions", e.stackTraceToString())
                 emptyList<String>()
@@ -116,5 +120,6 @@ class SearchViewModel : ViewModel() {
 
     companion object {
         private const val MAX_FILTERED_SEARCH_HISTORY = 5
+        private const val MAX_ONLINE_SUGGESTIONS = 3
     }
 }

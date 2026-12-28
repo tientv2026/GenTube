@@ -22,6 +22,7 @@ import com.github.libretube.ui.activities.MainActivity
 import com.github.libretube.ui.adapters.SearchResultsAdapter
 import com.github.libretube.ui.base.DynamicLayoutManagerFragment
 import com.github.libretube.ui.extensions.setOnBackPressed
+import com.github.libretube.ui.extensions.show
 import com.github.libretube.ui.models.SearchResultViewModel
 import com.github.libretube.util.TextUtils.toTimeInSeconds
 import kotlinx.coroutines.flow.collectLatest
@@ -36,6 +37,8 @@ class SearchResultFragment : DynamicLayoutManagerFragment(R.layout.fragment_sear
 
     private val mainActivity get() = activity as MainActivity
     private var recyclerViewState: Parcelable? = null
+    // Paging starts as NotLoading with 0 items; only trust "empty" after a real load began
+    private var sawLoading = false
 
     override fun setLayoutManagers(gridItems: Int) {
         _binding?.searchRecycler?.layoutManager = GridLayoutManager(context, gridItems.ceilHalf())
@@ -49,8 +52,11 @@ class SearchResultFragment : DynamicLayoutManagerFragment(R.layout.fragment_sear
         // different queries in a row and navigating to the previous ones through back presses
         mainActivity.setQuerySilent(args.query)
 
+        showEmptyState()
+
         // filter options
         binding.filterChipGroup.setOnCheckedStateChangeListener { _, _ ->
+            sawLoading = false
             viewModel.setFilter(
                 when (
                     binding.filterChipGroup.checkedChipId
@@ -83,9 +89,16 @@ class SearchResultFragment : DynamicLayoutManagerFragment(R.layout.fragment_sear
         viewLifecycleOwner.lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 searchResultsAdapter.loadStateFlow.collect {
-                    val isLoading = it.source.refresh is LoadState.Loading
-                    binding.progress.isVisible = isLoading
-                    binding.searchResultsLayout.isGone = isLoading
+                    val refresh = it.source.refresh
+                    val isLoading = refresh is LoadState.Loading
+                    if (isLoading) sawLoading = true
+                    binding.skeleton.root.isVisible = isLoading
+                    binding.searchRecycler.isGone = isLoading
+                    val isError = refresh is LoadState.Error
+                    val isEmpty = sawLoading && refresh is LoadState.NotLoading &&
+                        searchResultsAdapter.itemCount == 0
+                    binding.noResults.root.isVisible = isEmpty || isError
+                    if (isError) showErrorState(searchResultsAdapter) else if (isEmpty) showEmptyState()
                 }
             }
         }
@@ -120,6 +133,19 @@ class SearchResultFragment : DynamicLayoutManagerFragment(R.layout.fragment_sear
                     findNavController().popBackStack()
         }
     }
+
+    private fun showEmptyState() = binding.noResults.show(
+        R.drawable.ic_search,
+        R.string.search_no_results,
+        R.string.search_no_results_body
+    )
+
+    private fun showErrorState(adapter: SearchResultsAdapter) = binding.noResults.show(
+        R.drawable.ic_search,
+        R.string.error,
+        primary = R.string.retry,
+        onPrimary = { adapter.retry() }
+    )
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)

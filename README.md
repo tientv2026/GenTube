@@ -1,174 +1,129 @@
-<div align="center">
-  <img src="assets/banners/gh-banner.png" width="auto" height="auto" alt="LibreTube">
+<img src="docs/assets/gentube-logo.svg" width="96" alt="GenTube">
 
-[![GPL-v3](assets/widgets/license-widget.svg)](https://www.gnu.org/licenses/gpl-3.0.en.html)
-</div><div align="center" style="width:100%; display:flex; justify-content:space-between;">
+# GenTube
 
-[![Matrix](assets/widgets/mat-widget.svg)](https://matrix.to/#/#LibreTube:matrix.org)
-[![Mastodon](assets/widgets/mast-widget.svg)](https://fosstodon.org/@libretube)
-[![Lemmy](assets/widgets/lemmy-widget.svg)](https://feddit.rocks/c/libretube)
+GenTube giúp bạn xem YouTube trên Android không quảng cáo, không cần tài khoản Google. Bạn có thể nghe nhạc, nghe truyện khi tắt màn hình, tải video về máy và xem tiếp từ chỗ đang dở.
 
-</div>
+[**Tải GenTube cho Android**](https://github.com/tientv2026/GenTube/releases) · [Xem demo](https://tientv2026.github.io/GenTube/demo/) · [Ủng hộ](https://tientv.com/ung-ho)
 
-> **Note** <br>
-> We don't accept feature or bug requests on these platforms. Kindly submit requests only on GitHub.
+## Ảnh và demo
 
-</div><div align="center" style="width:100%; display:flex; justify-content:space-between;">
+Bấm thử ngay trên trình duyệt: [Xem demo](https://tientv2026.github.io/GenTube/demo/)
 
-[<img src="assets/badges/fdrload.png" alt="Get it on F-Droid" width="30%">](https://f-droid.org/en/packages/com.github.libretube/)
-[<img src="assets/badges/izzyload.png" alt="Get it on IzzyOnDroid" width="30%">](https://apt.izzysoft.de/fdroid/index/apk/com.github.libretube)<br/>
-[<img src="assets/badges/ghload.png" alt="Get it on GitHub" width="30%">](https://github.com/libre-tube/LibreTube/releases/latest)
-[<img src="assets/badges/ghload-nightly.png" alt="Get it on GitHub (Nightly)" width="30%">](https://github.com/libre-tube/LibreTube/releases/tag/nightly)
+<p>
+  <img src="docs/screenshots/trang-chu.png" width="23%" alt="Trang chủ GenTube">
+  <img src="docs/screenshots/trinh-phat.png" width="23%" alt="Trình phát video">
+  <img src="docs/screenshots/thu-vien.png" width="23%" alt="Thư viện">
+  <img src="docs/screenshots/cai-dat.png" width="23%" alt="Cài đặt">
+</p>
 
-</div>
+Bản demo dùng dữ liệu mẫu để bạn thử các nút và làm quen với giao diện trước khi cài.
 
-> **Note about Nightly builds** <br>
-> Nightly builds include features/fixes before the official release. Therefore, they are generally less stable than normal releases. Use nightly builds at your own risk.
+## Tính năng chính
 
-<details>
-  <summary>📜️ Credits</summary>
+- **Xem YouTube không quảng cáo.** Mở ứng dụng là có thể tìm và xem video ngay.
+- **Nghe khi tắt màn hình.** Bạn vẫn có thể nghe nhạc, nghe truyện hoặc podcast khi chuyển sang ứng dụng khác.
+- **Hẹn giờ tắt.** Chọn 15, 30 hoặc 60 phút để GenTube tự dừng phát khi bạn nghe trước lúc ngủ.
+- **Xem tiếp từ chỗ đang dở.** GenTube nhớ cả tập đang xem và vị trí bạn đã dừng trong playlist.
+- **Theo dõi kênh yêu thích.** Xem video mới từ các kênh đã đăng ký và chọn kênh muốn nhận thông báo.
+- **Tải video về máy.** Chọn chất lượng tải về để xem khi không có mạng.
+- **Lưu video để xem sau.** Tạo playlist riêng hoặc lưu playlist có sẵn của các kênh.
+- **Tìm nhanh đoạn muốn xem.** Mở mục lục để chuyển đến từng phần nếu video có chia chương.
+- **Bỏ qua đoạn tài trợ.** Bạn có thể bấm Hoàn tác nếu muốn xem lại đoạn vừa bỏ qua.
+- **Chụp ảnh từ video.** Xem trước khung hình rồi lưu ảnh về máy.
 
-<sub>Readme Design and Banners by [XelXen](https://github.com/XelXen)</sub> <br>
-<sub>Readme Screenshots by [ARBoyGo](https://github.com/ARBoyGo)</sub> <br>
-<sub>Readme Emoji is from [openmoji](https://openmoji.org)</sub>
+## Tải và cài
 
-  <summary>Icons</summary>
+### Cài lần đầu
 
-<sub>[Default App Icon](https://github.com/libre-tube/LibreTube/blob/master/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png) by [XelXen](https://github.com/XelXen)</sub> <br>
-<sub>[Boosted Bird](https://github.com/libre-tube/LibreTube/blob/master/app/src/main/res/mipmap-xxxhdpi/ic_bird_round.png) by [Margot Albert-Heuzey](https://margotdesign.ovh)</sub>
+1. Mở [trang tải GenTube](https://github.com/tientv2026/GenTube/releases) trên điện thoại Android.
+2. Chọn bản mới nhất và tải tệp có đuôi `.apk` trong mục **Assets**.
+3. Mở tệp vừa tải về và chọn **Cài đặt**.
+4. Nếu điện thoại yêu cầu cấp quyền cài đặt từ nguồn này, hãy cấp quyền rồi quay lại tiếp tục cài.
 
-</details>
+### Cập nhật và giữ dữ liệu
 
-<h2 align="left">
-<sub>
-<img  src="assets/readme/about.svg"
-      height="30"
-      width="30">
-</sub>
-About
-</h2>
+Tải tệp APK của bản mới và mở ngay trên điện thoại đang dùng GenTube. Khi điện thoại hỏi có muốn cập nhật ứng dụng hay không, chọn **Cập nhật**.
 
-YouTube has an extremely invasive [privacy policy](https://support.google.com/youtube/answer/10364219) which relies on using user data in unethical ways. They store a lot of your personal data - ranging from ideas, music taste, content, political opinions, and much more than you think.
+**Bạn không cần gỡ bản cũ.** Cài đè bản mới sẽ giữ lại các kênh đã đăng ký, playlist, lịch sử xem và cài đặt trên máy.
 
-LibreTube aims at improving the users' privacy by being independent from Google and bypassing their data collection as much as possible. The app only sends the minimum amount of data necessary to ensure that the app works, e.g. it only loads the YouTube-video you want to play without tracking your behavior when using the app.
+Nếu không cài được bản mới, hãy giữ nguyên bản cũ và [liên hệ với Tiên qua tientv.com](https://tientv.com) để được hỗ trợ.
 
-If you have questions or need help, please make sure to read the [FAQ](https://libre-tube.github.io/#faq) before asking for help at the community channels. The [Matrix room](https://matrix.to/#/#LibreTube:matrix.org) is considered as the main communication channel, all other forums or social media accounts are maintained by volunteers from the community but not the developer(s).
+## Tài khoản GenTube
 
-<h2 align="left">
-<sub>
-<img  src="assets/readme/phone.svg"
-      height="30"
-      width="30">
-</sub>
-Screenshots
-</h2>
+Bạn có thể dùng GenTube mà không cần tạo tài khoản.
 
-<div style="width:100%; display:flex; justify-content:space-between;">
+Nếu chỉ dùng một điện thoại, hãy chọn **Chỉ trên máy này** ở lần mở đầu tiên. Các kênh đã đăng ký, playlist và lịch sử xem sẽ được lưu trên điện thoại đó.
 
-[<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/Screenshot_1.jpg" width=19% alt="Home">](fastlane/metadata/android/en-US/images/phoneScreenshots/Screenshot_1.jpg)
-[<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/Screenshot_2.jpg" width=19% alt="Home">](fastlane/metadata/android/en-US/images/phoneScreenshots/Screenshot_2.jpg)
-[<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/Screenshot_3.jpg" width=19% alt="Subscriptions">](fastlane/metadata/android/en-US/images/phoneScreenshots/Screenshot_3.jpg)
-[<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/Screenshot_4.jpg" width=19% alt="Library">](fastlane/metadata/android/en-US/images/phoneScreenshots/Screenshot_4.jpg)
-[<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/Screenshot_9.jpg" width=19% alt="Channel Overview">](fastlane/metadata/android/en-US/images/phoneScreenshots/Screenshot_9.jpg)
+Nếu thường xuyên dùng nhiều máy hoặc sắp đổi điện thoại, bạn có thể tạo một **Tài khoản GenTube**. Khi đăng nhập cùng một tài khoản trên các máy, bạn sẽ có lại các kênh đã đăng ký, playlist và lịch sử xem của mình.
 
-* More screenshots can be found [here](https://github.com/libre-tube/LibreTube/blob/master/SCREEN_SHOT.md)
+Ví dụ, buổi tối bạn nghe dở tập 12 của một bộ truyện trên điện thoại. Hôm sau, bạn mở GenTube trên máy tính bảng và có thể nghe tiếp từ đoạn đã dừng.
 
-</div>
+Khi mất mạng, GenTube vẫn lưu các thay đổi trên máy và tự đồng bộ khi có mạng trở lại.
 
-<h2 align="left">
-<sub>
-<img  src="assets/readme/feature.svg"
-      height="30"
-      width="30">
-</sub>
-Features
-</h2>
+### Cách tạo tài khoản
 
-- [x] No Ads or Tracking
-- [x] Subscriptions
-- [x] Subscription Groups
-- [x] User Playlists
-- [x] Playlist Bookmarks
-- [x] Watch/Search History
-- [x] Downloads
-- [x] Background playback
-- [x] User Accounts via [Piped](https://github.com/TeamPiped/Piped) (optional)
-- [x] [SponsorBlock](https://sponsor.ajay.app/) - skip sponsored segments in videos
-- [x] [ReturnYouTubeDislike](https://www.returnyoutubedislike.com/) - provides video dislike statistics
-- [x] [DeArrow](https://dearrow.ajay.app/) - provides better titles and thumbnails
+1. Vào **Cài đặt → Tài khoản và đồng bộ**.
+2. Chọn **Tài khoản GenTube**.
+3. Chọn **Đăng ký**, nhập tên đăng nhập và mật khẩu.
+4. Trên máy khác, mở cùng mục này và đăng nhập bằng tài khoản vừa tạo.
 
-<h2 align="left">
-<sub>
-<img  src="assets/readme/community.svg"
-      height="30"
-      width="30">
-</sub>
-Contributing
-</h2>
+## Hỏi đáp
 
-For information on how to contribute, please check the [contribution guide](./CONTRIBUTING.md).
+### 1. Có cần tài khoản Google để xem YouTube không?
 
-<h2 align="left">
-<sub>
-<img  src="assets/readme/donate.svg"
-      height="30"
-      width="30">
-</sub>
-Donate
-</h2>
+Không. Bạn có thể xem video, đăng ký kênh, tạo playlist và lưu lịch sử xem ngay trong GenTube mà không cần đăng nhập Google.
 
-Donations can be made at:
-* <https://github.com/sponsors/Bnyro>
-* <https://liberapay.com/Bnyro>
-* Monero (XMR): 47jAx7jMFo5iqy9VgDH98qL1bSK4kr6Pxi7HKWcRwsxbVYJdjxJtyrwXeAUa5MutvcQUmWMBfvAKnPAutDHvWEymUgLm5v8
-* Ethereum (ETH): 0x599909f54CdC18B997Be8F032341d1Fb14BF4F39
+### 2. Dữ liệu của tôi được lưu ở đâu?
 
-Contributions in any form are welcome!
+Nếu chọn **Chỉ trên máy này**, dữ liệu được lưu trên điện thoại của bạn. Nếu gỡ ứng dụng, bạn có thể mất dữ liệu đã lưu trên máy.
 
-<h2 align="left">
-📝 Translations
-</h2>
+Nếu đăng nhập **Tài khoản GenTube**, các kênh đã đăng ký, playlist và lịch sử xem được lưu trên máy và đồng bộ với tài khoản của bạn.
 
-<a href="https://hosted.weblate.org/projects/libretube/#languages">
-<img src="https://hosted.weblate.org/widgets/libretube/-/287x66-grey.png" alt="Translation status" />
-</a>
+### 3. Làm sao để nghe nhạc hoặc nghe truyện khi tắt màn hình?
 
-<h2 align="left">
-<sub>
-<img  src="assets/readme/ltvnp.svg"
-      height="30"
-      width="30">
-</sub>
-Differences to NewPipe
-</h2>
+Mở video rồi bấm **Chỉ nghe** ngay dưới tên video. Bạn có thể tắt màn hình hoặc chuyển sang ứng dụng khác để tiếp tục nghe.
 
-LibreTube's main difference to NewPipe is that it has a much stronger focus on user experience. LibreTube uses the modern [Material 3 Expressive](https://m3.material.io) design, supports external APIs such as SponsorBlock, ReturnYouTubeDislike, or DeArrow, and allows you to synchronize your user data across devices, e.g. via Piped. <!-- TODO: replace with LibreTube sync server -->
+### 4. Chế độ Chỉ âm thanh có gì khác với xem video?
 
-While LibreTube only supports content from YouTube, NewPipe also allows the use of other platforms like SoundCloud, PeerTube, Bandcamp and media.ccc.de.
+Ở chế độ **Chỉ âm thanh**, GenTube chỉ phát phần tiếng. Chế độ này phù hợp khi nghe nhạc, nghe truyện hoặc podcast mà bạn không cần xem hình.
 
-Both, LibreTube and NewPipe, are great clients for watching YouTube videos. There's no general answer about which one is better, just try them both and see which one fits you best.
+Khi muốn xem hình trở lại, bấm **Xem video**.
 
-<h2 align="left">
-<sub>
-<img  src="assets/readme/privacy.svg"
-      height="30"
-      width="30">
-</sub>
-Privacy Policy and Disclaimer
-</h2>
+### 5. Làm sao để hẹn giờ dừng phát trước khi ngủ?
 
+Mở **Tuỳ chọn phát → Hẹn giờ tắt**, sau đó chọn 15, 30 hoặc 60 phút. Hết thời gian đã chọn, GenTube sẽ tự tạm dừng.
 
-LibreTube aims to protect the privacy of its users. [Our Privacy Policy](/PRIVACY_POLICY.md) gives detailed information on which data the app stores in order to work, how it is being used, and how the project protects your personal information. It is recommended to read the privacy policy of LibreTube as well as the privacy policy of the instance you have chosen inside the app.
+### 6. Làm sao để biết có bản GenTube mới?
 
-## License
-[![GNU GPLv3 Image](https://www.gnu.org/graphics/gplv3-127x51.png)](http://www.gnu.org/licenses/gpl-3.0.en.html)
+Vào **Cài đặt → Giới thiệu → Kiểm tra phiên bản mới** hoặc mở [trang tải bản mới](https://github.com/tientv2026/GenTube/releases).
 
-LibreTube is [Free Software](https://en.wikipedia.org/wiki/Free_software): You can use, study, share and modify it at your will. The app can be redistributed and/or modified under the terms of the
-[GNU General Public License version 3 or later](https://www.gnu.org/licenses/gpl.html) published by the
-[Free Software Foundation](https://www.fsf.org/).
+Bạn chỉ cần tải bản mới và cài đè lên bản đang dùng.
 
-<div align="right">
-<table><td>
-<a href="#start-of-content">↥ Scroll to top</a>
-</td></table>
-</div>
+## Ủng hộ
+
+Nếu GenTube giúp bạn có những giờ nghe nhạc, nghe truyện hay xem video thoải mái hơn, bạn có thể mời Tiên một ly espresso.
+
+☕ [Mời Tiên một ly espresso](https://tientv.com/ung-ho)
+
+Cảm ơn bạn đã sử dụng và góp ý để Tiên tiếp tục hoàn thiện GenTube.
+
+## Liên hệ, báo lỗi
+
+- [Liên hệ với Tiên qua tientv.com](https://tientv.com) nếu bạn cần hỗ trợ khi cài đặt hoặc sử dụng GenTube.
+- [Báo lỗi trên GitHub](https://github.com/tientv2026/GenTube/issues) nếu bạn gặp lỗi và muốn theo dõi tiến độ sửa.
+- [Ghé thăm tientv.com](https://tientv.com) để đọc thêm các bài viết của Tiên.
+
+Khi báo lỗi, bạn vui lòng gửi kèm tên điện thoại, phiên bản Android, phiên bản GenTube và mô tả ngắn gọn những gì bạn đã làm trước khi gặp lỗi. Nếu có ảnh chụp màn hình thì càng tốt.
+
+Bạn có thể tìm thông tin thiết bị trong **Cài đặt → Giới thiệu → Thông tin thiết bị**.
+
+## Ghi công và giấy phép
+
+GenTube do Tiên (TienTV) phát triển từ dự án mã nguồn mở [LibreTube](https://github.com/libre-tube/LibreTube).
+
+Cảm ơn các tác giả và cộng đồng LibreTube đã xây dựng và chia sẻ dự án.
+
+GenTube được phát hành theo giấy phép [GPL-3.0](https://www.gnu.org/licenses/gpl-3.0.html). Bạn có thể xem, sửa đổi và chia sẻ [mã nguồn GenTube](https://github.com/tientv2026/GenTube) theo các điều khoản của giấy phép này.
+
+GenTube là ứng dụng độc lập, không phải sản phẩm chính thức của YouTube hoặc Google. Tên và biểu trưng YouTube thuộc về chủ sở hữu tương ứng.

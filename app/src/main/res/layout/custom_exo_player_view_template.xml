@@ -31,12 +31,12 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"/>
 
-        <com.google.android.material.loadingindicator.LoadingIndicator
+        <com.github.libretube.ui.views.LoadingDots
             android:id="@id/exo_buffering"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:indeterminate="true"
-            android:layout_gravity="center"/>
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_gravity="center"
+            app:dotColor="@android:color/white"/>
 
         <TextView android:id="@id/exo_error_message"
             android:layout_width="wrap_content"
@@ -117,12 +117,12 @@
         android:layout_height="match_parent"
         android:visibility="gone" />
 
-    <com.google.android.material.loadingindicator.LoadingIndicator
+    <com.github.libretube.ui.views.LoadingDots
         android:id="@+id/video_transition_progress"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
         android:layout_gravity="center"
-        android:indeterminate="true"
+        app:dotColor="@android:color/white"
         android:visibility="gone" />
 
     <com.github.libretube.ui.views.FastForwardView

@@ -193,6 +193,9 @@ class MainActivity : AbstractPlayerHostActivity() {
         val navHostFragment = binding.fragment.getFragment<NavHostFragment>()
         navController = navHostFragment.navController
         binding.bottomNav.setupWithNavController(navController)
+        navController.addOnDestinationChangedListener { _, destination, _ ->
+            updateToolbar(destination.id)
+        }
 
         // save start tab fragment id and apply navbar style
         startFragmentId = try {
@@ -227,8 +230,6 @@ class MainActivity : AbstractPlayerHostActivity() {
 
         if (binding.bottomNav.menu.children.none { it.itemId == startFragmentId }) deselectBottomBarItems()
 
-        binding.toolbar.title = ThemeHelper.getStyledAppName(this)
-
         // handle error logs
         PreferenceHelper.getErrorLog().ifBlank { null }?.let {
             if (!BuildConfig.DEBUG)
@@ -237,7 +238,10 @@ class MainActivity : AbstractPlayerHostActivity() {
 
         setupSubscriptionsBadge()
 
-        loadIntentData()
+        // Only handle the launch intent once: after activity.recreate() (e.g. rotating with
+        // orientation = auto) the same intent would open the video a second time and the
+        // restored player fragment would lose its player.
+        if (savedInstanceState == null) loadIntentData()
 
         showUserInfoDialogIfNeeded()
     }
@@ -334,6 +338,8 @@ class MainActivity : AbstractPlayerHostActivity() {
         )
     }
 
+    private var suppressCollapseBack = false
+
     private fun addSearchQueryToHistory(query: String) {
         val searchHistoryEnabled =
             PreferenceHelper.getBoolean(PreferenceKeys.SEARCH_HISTORY_TOGGLE, true)
@@ -363,6 +369,7 @@ class MainActivity : AbstractPlayerHostActivity() {
         val searchItem = menu.findItem(R.id.action_search)
         this.searchItem = searchItem
         searchView = searchItem.actionView as SearchView
+        searchView.queryHint = getString(R.string.search_field_hint)
 
         // automatically set a different search icon in the playlists
         navController.addOnDestinationChangedListener { _, destination, _ ->
@@ -467,7 +474,7 @@ class MainActivity : AbstractPlayerHostActivity() {
 
             override fun onMenuItemActionCollapse(item: MenuItem): Boolean {
                 // Handover back press to `BackPressedDispatcher` if not on a root destination
-                if (navController.previousBackStackEntry != null) {
+                if (!suppressCollapseBack && navController.previousBackStackEntry != null) {
                     this@MainActivity.onBackPressedDispatcher.onBackPressed()
                 }
 
@@ -545,6 +552,10 @@ class MainActivity : AbstractPlayerHostActivity() {
         // Handle navigation from app shortcuts (Home, Trends, etc.)
         intent?.getStringExtra(IntentData.fragmentToOpen)?.let {
             ShortcutManagerCompat.reportShortcutUsed(this, it)
+            if (intent.getBooleanExtra(IntentData.openChannelsTab, false)) {
+                // the Channels tab of Subscriptions (index 1), e.g. from Settings → Notifications
+                subscriptionsViewModel.selectedTab = 1
+            }
             when (it) {
                 TopLevelDestination.Home.route -> navController.navigate(R.id.homeFragment)
                 TopLevelDestination.Trends.route -> navController.navigate(R.id.trendsFragment)
@@ -676,6 +687,49 @@ class MainActivity : AbstractPlayerHostActivity() {
         createPlaylistsFile.launch(fileName)
     }
 
+    /** Mở ô tìm kiếm trên thanh đầu (dùng cho nút "Tìm kênh" ở màn Đăng ký). */
+    /**
+     * Top-level screens show the GenTube mark and name; the screens below them show a back
+     * arrow and their own title (design/prototype-v2/thiet-ke.md, MaterialToolbar).
+     */
+    private fun updateToolbar(destinationId: Int) {
+        val titleRes = SUB_SCREEN_TITLES[destinationId]
+            ?.takeUnless { binding.bottomNav.menu.findItem(destinationId)?.isVisible == true }
+        val toolbar = binding.toolbar
+        if (titleRes == null) {
+            toolbar.navigationIcon = null
+            toolbar.setLogo(R.drawable.gentube_mark)
+            toolbar.setTitleTextAppearance(this, R.style.GenTubeWordmark)
+            toolbar.setTitle(R.string.app_name)
+        } else {
+            toolbar.logo = null
+            toolbar.setNavigationIcon(R.drawable.ic_arrow_back)
+            toolbar.setNavigationContentDescription(R.string.navigate_back)
+            toolbar.setNavigationOnClickListener { onBackPressedDispatcher.onBackPressed() }
+            toolbar.setTitleTextAppearance(this, R.style.TextAppearance_GenTube_SubScreenTitle)
+            toolbar.setTitle(titleRes)
+        }
+    }
+
+    /** Replaces the title of the current sub-screen, e.g. "Xem sau" instead of "Playlist". */
+    fun setSubScreenTitle(title: String) {
+        if (binding.toolbar.navigationIcon != null) binding.toolbar.title = title
+    }
+
+    /** Closes the search UI (suggestions + toolbar box) and opens a channel from a suggestion. */
+    fun openChannelFromSearch(channelUrlOrId: String) {
+        suppressCollapseBack = true
+        navController.popBackStack(R.id.searchFragment, true)
+        searchViewModel.setQuery(null)
+        searchItem.collapseActionView()
+        suppressCollapseBack = false
+        NavigationHelper.navigateChannel(this, channelUrlOrId)
+    }
+
+    fun openSearch() {
+        if (::searchItem.isInitialized) searchItem.expandActionView()
+    }
+
     private fun showUserInfoDialogIfNeeded() {
         // don't show the update information dialog for debug builds
         if (BuildConfig.DEBUG) return
@@ -728,6 +782,15 @@ class MainActivity : AbstractPlayerHostActivity() {
     }
 
     companion object {
+        private val SUB_SCREEN_TITLES = mapOf(
+            R.id.watchHistoryFragment to R.string.watch_history,
+            R.id.downloadsFragment to R.string.library_downloads,
+            R.id.playlistFragment to R.string.playlist_title,
+            R.id.searchFragment to R.string.search_title,
+            R.id.searchResultFragment to R.string.search_title,
+            R.id.channelFragment to R.string.channel_screen_title,
+        )
+
         const val MINIMUM_SCREEN_SIZE_TABLET = 600
     }
 }

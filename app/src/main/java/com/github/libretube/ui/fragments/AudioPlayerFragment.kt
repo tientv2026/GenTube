@@ -15,11 +15,14 @@ import androidx.constraintlayout.motion.widget.TransitionAdapter
 import androidx.core.math.MathUtils.clamp
 import androidx.core.os.bundleOf
 import androidx.core.view.isGone
+import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.commit
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -48,8 +51,10 @@ import com.github.libretube.services.AbstractPlayerService
 import com.github.libretube.services.OfflinePlayerService
 import com.github.libretube.services.OnlinePlayerService
 import com.github.libretube.ui.activities.AbstractPlayerHostActivity
+import com.github.libretube.ui.activities.MainActivity
 import com.github.libretube.ui.extensions.getSystemInsets
 import com.github.libretube.ui.extensions.setOnBackPressed
+import com.github.libretube.ui.extensions.showQueueLabel
 import com.github.libretube.ui.interfaces.AudioPlayerOptions
 import com.github.libretube.ui.listeners.AudioPlayerThumbnailListener
 import com.github.libretube.ui.models.ChaptersViewModel
@@ -60,6 +65,7 @@ import com.github.libretube.ui.sheets.PlayingQueueSheet
 import com.github.libretube.ui.sheets.SleepTimerSheet
 import com.github.libretube.ui.sheets.VideoOptionsBottomSheet
 import com.github.libretube.util.DataSaverMode
+import com.github.libretube.util.PlayerUiRules
 import com.github.libretube.util.PlayingQueue
 import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
@@ -168,9 +174,38 @@ class AudioPlayerFragment : Fragment(R.layout.fragment_audio_player), AudioPlaye
                 args.getString(IntentData.videoId) ?: return@setFragmentResultListener
             )
         }
-        binding.openQueue.setOnClickListener {
-            PlayingQueueSheet().show(childFragmentManager)
+        // "Tìm thêm video" in the empty queue: minimize the player and open the search bar
+        childFragmentManager.setFragmentResultListener(
+            PlayingQueueSheet.FIND_MORE_REQUEST_KEY,
+            viewLifecycleOwner
+        ) { _, _ ->
+            val mainActivity = activity as? MainActivity ?: return@setFragmentResultListener
+            binding.audioPlayerContainer.isClickable = false
+            binding.playerMotionLayout.transitionToEnd()
+            mainActivity.minimizePlayerContainerLayout()
+            mainActivity.requestOrientationChange()
+            mainActivity.openSearch()
         }
+        viewLifecycleOwner.lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                PlayingQueue.changes.collect {
+                    _binding?.openQueue?.showQueueLabel(PlayingQueue.queueLabel())
+                }
+            }
+        }
+        binding.openQueue.setOnClickListener {
+            // read the host before entering `apply`: there `activity` is the (still detached) sheet's
+            val canFindMore = this@AudioPlayerFragment.activity is MainActivity
+            PlayingQueueSheet()
+                .apply {
+                    arguments = bundleOf(PlayingQueueSheet.ARG_CAN_FIND_MORE to canFindMore)
+                }
+                .show(childFragmentManager)
+        }
+
+        val seekSeconds = (PlayerHelper.seekIncrement / 1000).toInt()
+        binding.rewindBTN.contentDescription = getString(R.string.audio_rewind, seekSeconds)
+        binding.forwardBTN.contentDescription = getString(R.string.audio_forward, seekSeconds)
 
         binding.playbackOptions.setOnClickListener {
             playerController?.let {
@@ -196,7 +231,8 @@ class AudioPlayerFragment : Fragment(R.layout.fragment_audio_player), AudioPlaye
         }
 
         chaptersModel.chaptersLiveData.observe(viewLifecycleOwner) { chapters ->
-            _binding?.openChapters?.isVisible = !chapters.isNullOrEmpty()
+            _binding?.openChapters?.isVisible =
+                PlayerUiRules.showChapters(chapters.orEmpty().map { it.start })
         }
 
         binding.openChapters.setOnClickListener {
@@ -327,6 +363,11 @@ class AudioPlayerFragment : Fragment(R.layout.fragment_audio_player), AudioPlaye
                 if (currentId == transitionEndId) {
                     viewModel.isMiniPlayerVisible.value = true
                     activity.minimizePlayerContainerLayout()
+                    // store the live watch position through the service's usual save
+                    playerController?.sendCustomCommand(
+                        AbstractPlayerService.runPlayerActionCommand,
+                        bundleOf(PlayerCommand.SAVE_WATCH_POSITION.name to true)
+                    )
                 } else if (currentId == transitionStartId) {
                     viewModel.isMiniPlayerVisible.value = false
                     activity.maximizePlayerContainerLayout()
@@ -376,7 +417,8 @@ class AudioPlayerFragment : Fragment(R.layout.fragment_audio_player), AudioPlaye
         }
 
         binding.progress.isVisible = true
-        binding.thumbnail.isGone = true
+        // keep the square's space while loading (the loading dots are centered on it)
+        binding.thumbnail.isInvisible = true
         // reset color filter if data saver mode got toggled or conditions for it changed
         binding.thumbnail.setColorFilter(Color.TRANSPARENT)
 
@@ -435,6 +477,9 @@ class AudioPlayerFragment : Fragment(R.layout.fragment_audio_player), AudioPlaye
 
             val iconRes = PlayerHelper.getPlayPauseActionIcon(it)
             binding.playPause.setIconResource(iconRes)
+            binding.playPause.contentDescription = getString(
+                if (it.isPlaying) R.string.pause else R.string.tooltip_play
+            )
             binding.miniPlayerPause.setImageResource(iconRes)
         }
     }

@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gen_play" translatable="false">Gen Play</string>
+    <string name="gen_play_body" translatable="false">M59.6,15 H48.8 C48,10.8 45,9.8 40.6,9.5 Q30,8.8 19.4,9.5 C12.7,9.9 10.8,12.3 10.8,22 C10.8,31.7 12.7,34.1 19.4,34.5 Q30,35.2 40.6,34.5 C46.5,34.2 48.6,32.5 49.1,27.6 H41 L45.8,19.2 H60 C60,36.6 58.1,41.7 47.2,43 Q30,45 12.8,43 C2.8,41.8 0,37.3 0,22 C0,6.7 2.8,2.2 12.8,1 Q30,-1 47.2,1 C55.1,1.9 58.5,5.5 59.6,15 Z</string>
+    <string name="gen_play_triangle" translatable="false">M22.8,13.8 Q22.8,12.1 24.3,12.9 L39.3,21 Q41,22 39.3,23 L24.3,31.1 Q22.8,31.9 22.8,30.2 Z</string>
+    <color name="gentube_red">#FF0033</color>
+    <!-- Logo v3 (chữ G đỏ có nút phát, 2026-12-26): khung 293×263; màu riêng của logo, màu đỏ giao diện vẫn là gentube_red -->
+    <color name="gentube_logo_red">#FF2001</color>
+    <color name="gentube_logo_red_dark">#990100</color>
+    <string name="gentube_fold" translatable="false">M100 167 C66 184 33 198 33 221 C33 230 39 235 47 235 C54 235 59 231.4 66 227 L100 206 Z</string>
+    <string name="gentube_body" translatable="false">M139 0 H291 L240 82 H130 L173.2 109 H261 C281 109 293 118 293 133 C293 191 236 263 159 263 H111 C49 263 0 209 0 139 C0 63 62 0 139 0 Z</string>
+    <string name="gentube_play" translatable="false">M100 70 C100 62 105 59.5 111 63.25 L141 82 L184.2 109 L213 127 Q220 131.5 213 136 L100 206 Z</string>
+    <string name="gentube_mask" translatable="false">M139 0 H291 L240 82 H141 L184.2 109 H261 C281 109 293 118 293 133 C293 191 236 263 159 263 H111 C49 263 0 209 0 139 C0 63 62 0 139 0 Z M100 70 C100 62 105 59.5 111 63.25 L141 82 L184.2 109 L213 127 Q220 131.5 213 136 L100 206 Z</string>
+    <style name="GenTubeWordmark" parent="TextAppearance.Material3.TitleLarge">
+        <item name="android:fontFamily">sans-serif-condensed</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">21sp</item>
+        <item name="android:letterSpacing">-0.04</item>
+        <item name="android:textColor">?android:attr/textColorPrimary</item>
+    </style>
+    <!-- GenTube v2 (design/prototype-v2/thiet-ke.md) -->
+    <style name="TextAppearance.GenTube.SubScreenTitle" parent="TextAppearance.Material3.TitleLarge">
+        <item name="android:textSize">22sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">?android:attr/textColorPrimary</item>
+    </style>
+    <style name="Widget.GenTube.SearchField" parent="Widget.Material3.TextInputLayout.FilledBox">
+        <item name="android:layout_marginStart">16dp</item>
+        <item name="android:layout_marginEnd">16dp</item>
+        <item name="android:layout_marginTop">12dp</item>
+        <item name="android:layout_marginBottom">6dp</item>
+        <item name="boxBackgroundColor">?attr/colorSurfaceContainerHigh</item>
+        <item name="boxStrokeWidth">0dp</item>
+        <item name="boxStrokeWidthFocused">0dp</item>
+        <item name="boxCornerRadiusTopStart">24dp</item>
+        <item name="boxCornerRadiusTopEnd">24dp</item>
+        <item name="boxCornerRadiusBottomStart">24dp</item>
+        <item name="boxCornerRadiusBottomEnd">24dp</item>
+        <item name="hintEnabled">false</item>
+        <item name="startIconDrawable">@drawable/ic_search</item>
+        <item name="startIconTint">?attr/colorOnSurfaceVariant</item>
+        <item name="endIconMode">clear_text</item>
+        <item name="endIconContentDescription">@string/clear_query</item>
+    </style>
+    <style name="Widget.GenTube.Chip.Choice" parent="Widget.Material3.Chip.Filter">
+        <item name="checkedIconVisible">false</item>
+        <item name="chipStrokeWidth">0dp</item>
+        <item name="chipBackgroundColor">@color/gentube_choice_chip_bg</item>
+        <item name="android:textColor">@color/gentube_choice_chip_text</item>
+        <item name="chipMinHeight">36dp</item>
+        <item name="chipCornerRadius">18dp</item>
+    </style>
+    <style name="TextAppearance.GenTube.SectionTitle" parent="TextAppearance.Material3.TitleMedium">
+        <item name="android:textSize">18sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+    <style name="Widget.GenTube.EmptyNote" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:paddingHorizontal">16dp</item>
+        <item name="android:paddingVertical">8dp</item>
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+    <style name="ShapeAppearance.GenTube.Corner22" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">22dp</item>
+    </style>
+
+    <!-- v3: one of the five cells in the action row under the video title -->
+    <style name="Widget.GenTube.PlayerAction" parent="Widget.Material3.Button.TextButton.Icon">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:minHeight">64dp</item>
+        <item name="android:maxLines">2</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:paddingStart">2dp</item>
+        <item name="android:paddingEnd">2dp</item>
+        <item name="iconGravity">top</item>
+        <item name="iconSize">22dp</item>
+        <item name="iconPadding">4dp</item>
+        <item name="cornerRadius">14dp</item>
+        <item name="iconTint">@color/gentube_player_action_fg</item>
+        <item name="android:textColor">@color/gentube_player_action_fg</item>
+        <item name="backgroundTint">@color/gentube_player_action_bg</item>
+    </style>
+    <style name="ShapeAppearance.GenTube.Corner12" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">12dp</item>
+    </style>
+</resources>

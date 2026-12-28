@@ -1,5 +1,8 @@
 package com.github.libretube.ui.adapters
 
+import kotlinx.coroutines.withContext
+import com.github.libretube.util.safeIoScope
+import android.widget.Toast
 import android.content.Context
 import android.view.LayoutInflater
 import android.view.ViewGroup
@@ -8,7 +11,7 @@ import androidx.core.view.isVisible
 import androidx.recyclerview.widget.ListAdapter
 import com.github.libretube.R
 import com.github.libretube.constants.IntentData
-import com.github.libretube.databinding.PlaylistsRowBinding
+import com.github.libretube.databinding.LibraryPlaylistRowBinding
 import com.github.libretube.db.obj.PlaylistBookmark
 import com.github.libretube.enums.PlaylistType
 import com.github.libretube.helpers.ImageHelper
@@ -30,7 +33,7 @@ class PlaylistBookmarkAdapter: ListAdapter<PlaylistBookmark, PlaylistBookmarkVie
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): PlaylistBookmarkViewHolder {
         val layoutInflater = LayoutInflater.from(parent.context)
         return PlaylistBookmarkViewHolder(
-            PlaylistsRowBinding.inflate(layoutInflater, parent, false)
+            LibraryPlaylistRowBinding.inflate(layoutInflater, parent, false)
         )
     }
 
@@ -58,18 +61,26 @@ class PlaylistBookmarkAdapter: ListAdapter<PlaylistBookmark, PlaylistBookmarkVie
             playlistDescription.text = bookmark.uploader
             videoCount.text = bookmark.videos.toString()
 
+            // rows are recycled: always start from the saved state
+            bookmarkPlaylist.setImageResource(R.drawable.ic_bookmark)
             bookmarkPlaylist.setOnClickListener {
                 isBookmarked = !isBookmarked
-                bookmarkPlaylist.setImageResource(
-                    if (isBookmarked) R.drawable.ic_bookmark else R.drawable.ic_bookmark_outlined
-                )
-                CoroutineScope(Dispatchers.IO).launch {
-                    if (!isBookmarked) {
-                        UserDataRepositoryHelper.userDataRepository
-                            .deletePlaylistBookmark(bookmark.playlistId)
-                    } else {
-                        UserDataRepositoryHelper.userDataRepository
-                            .createPlaylistBookmark(bookmark)
+                val wanted = isBookmarked
+                bookmarkPlaylist.setImageResource(bookmarkIcon(wanted))
+                bookmarkScope.launch {
+                    val result = runCatching {
+                        if (!wanted) {
+                            UserDataRepositoryHelper.userDataRepository
+                                .deletePlaylistBookmark(bookmark.playlistId)
+                        } else {
+                            UserDataRepositoryHelper.userDataRepository
+                                .createPlaylistBookmark(bookmark)
+                        }
+                    }
+                    if (result.isFailure) withContext(Dispatchers.Main) {
+                        isBookmarked = !wanted
+                        bookmarkPlaylist.setImageResource(bookmarkIcon(!wanted))
+                        Toast.makeText(root.context, R.string.unknown_error, Toast.LENGTH_SHORT).show()
                     }
                 }
             }
@@ -88,5 +99,11 @@ class PlaylistBookmarkAdapter: ListAdapter<PlaylistBookmark, PlaylistBookmarkVie
                 true
             }
         }
+    }
+
+    private companion object {
+        val bookmarkScope = safeIoScope()
+        fun bookmarkIcon(saved: Boolean) =
+            if (saved) R.drawable.ic_bookmark else R.drawable.ic_bookmark_outlined
     }
 }

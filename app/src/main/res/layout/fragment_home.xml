@@ -24,48 +24,12 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:paddingBottom="10dp">
+                android:paddingBottom="16dp">
 
-                <LinearLayout
-                    android:id="@+id/featuredTV"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:background="?selectableItemBackground"
-                    android:orientation="horizontal"
-                    android:visibility="gone">
-
-                    <TextView
-                        style="@style/HomeCategoryTitle"
-                        android:text="@string/featured"
-                        app:drawableEndCompat="@drawable/ic_arrow_right" />
-
-                </LinearLayout>
-
-                <androidx.recyclerview.widget.RecyclerView
-                    android:id="@+id/featuredRV"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:clipToPadding="false"
-                    android:nestedScrollingEnabled="false"
-                    android:orientation="horizontal"
-                    android:visibility="gone"
-                    app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
-                    tools:visibility="visible" />
-
-                <LinearLayout
-                    android:id="@+id/watchingTV"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:background="?selectableItemBackground"
-                    android:orientation="horizontal"
-                    android:visibility="gone">
-
-                    <TextView
-                        style="@style/HomeCategoryTitle"
-                        android:text="@string/continue_watching"
-                        app:drawableEndCompat="@drawable/ic_arrow_right" />
-
-                </LinearLayout>
+                <!-- 1. Xem tiếp -->
+                <include
+                    android:id="@+id/watching_header"
+                    layout="@layout/library_section_header" />
 
                 <androidx.recyclerview.widget.RecyclerView
                     android:id="@+id/watchingRV"
@@ -74,107 +38,89 @@
                     android:clipToPadding="false"
                     android:nestedScrollingEnabled="false"
                     android:orientation="horizontal"
+                    android:paddingHorizontal="10dp"
+                    android:visibility="gone"
+                    app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
+
+                <TextView
+                    android:id="@+id/watching_empty"
+                    style="@style/Widget.GenTube.EmptyNote"
+                    android:text="@string/library_continue_empty"
+                    android:visibility="gone" />
+
+                <!-- 2. Từ kênh đã đăng ký -->
+                <include
+                    android:id="@+id/featured_header"
+                    layout="@layout/library_section_header" />
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/featuredRV"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:nestedScrollingEnabled="false"
                     android:visibility="gone"
                     app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
 
                 <LinearLayout
-                    android:id="@+id/trendingTV"
+                    android:id="@+id/featured_empty"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:background="?selectableItemBackground"
-                    android:paddingEnd="12dp"
-                    android:visibility="gone"
-                    tools:visibility="visible">
-
-                    <TextView
-                        style="@style/HomeCategoryTitle"
-                        android:background="@null"
-                        android:text="@string/trending"
-                        app:drawableEndCompat="@drawable/ic_arrow_right" />
-
-                    <View
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/trending_category"
-                        style="?materialIconButtonOutlinedStyle"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_gravity="center"
-                        app:icon="@drawable/ic_frame"
-                        android:tooltipText="@string/category"/>
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/trending_region"
-                        style="?materialIconButtonFilledTonalStyle"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_gravity="center"
-                        android:layout_marginStart="5dp"
-                        app:icon="@drawable/ic_region"
-                        android:tooltipText="@string/region"/>
-
-                </LinearLayout>
-
-                <RelativeLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:descendantFocusability="blocksDescendants">
-
-                    <androidx.recyclerview.widget.RecyclerView
-                        android:id="@+id/trendingRV"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:nestedScrollingEnabled="false"
-                        android:visibility="gone"
-                        app:layoutManager="androidx.recyclerview.widget.GridLayoutManager"
-                        app:spanCount="2" />
-
-                </RelativeLayout>
-
-                <LinearLayout
-                    android:id="@+id/bookmarksTV"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginVertical="8dp"
-                    android:background="?selectableItemBackground"
-                    android:orientation="horizontal"
+                    android:orientation="vertical"
                     android:visibility="gone">
 
                     <TextView
-                        style="@style/HomeCategoryTitle"
-                        android:text="@string/bookmarks"
-                        app:drawableEndCompat="@drawable/ic_arrow_right" />
+                        style="@style/Widget.GenTube.EmptyNote"
+                        android:text="@string/subs_no_subscriptions_hint" />
 
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/featured_find_channels"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="16dp"
+                        android:minHeight="48dp"
+                        android:text="@string/subs_find_channels" />
                 </LinearLayout>
+
+                <!-- 3. Thịnh hành -->
+                <include
+                    android:id="@+id/trending_header"
+                    layout="@layout/library_section_header" />
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/trendingRV"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:clipToPadding="false"
+                    android:nestedScrollingEnabled="false"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="10dp"
+                    android:visibility="gone"
+                    app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
+
+                <!-- 4. Playlist đã lưu -->
+                <include
+                    android:id="@+id/bookmarks_header"
+                    layout="@layout/library_section_header" />
 
                 <androidx.recyclerview.widget.RecyclerView
                     android:id="@+id/bookmarksRV"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:clipChildren="false"
-                    android:clipToPadding="false"
                     android:nestedScrollingEnabled="false"
                     android:visibility="gone"
-                    app:layoutManager="com.google.android.material.carousel.CarouselLayoutManager" />
+                    app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
 
-                <LinearLayout
-                    android:id="@+id/playlistsTV"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginVertical="8dp"
-                    android:background="?selectableItemBackground"
-                    android:orientation="horizontal"
-                    android:visibility="gone">
+                <TextView
+                    android:id="@+id/bookmarks_empty"
+                    style="@style/Widget.GenTube.EmptyNote"
+                    android:text="@string/home_saved_empty"
+                    android:visibility="gone" />
 
-                    <TextView
-                        style="@style/HomeCategoryTitle"
-                        android:text="@string/playlists"
-                        app:drawableEndCompat="@drawable/ic_arrow_right" />
-
-                </LinearLayout>
+                <!-- Giữ từ LibreTube, đặt sau cùng: Playlist của tôi + nút danh mục/khu vực thịnh hành -->
+                <include
+                    android:id="@+id/playlists_header"
+                    layout="@layout/library_section_header" />
 
                 <androidx.recyclerview.widget.RecyclerView
                     android:id="@+id/playlistsRV"
@@ -185,6 +131,36 @@
                     android:nestedScrollingEnabled="false"
                     android:visibility="gone"
                     app:layoutManager="com.google.android.material.carousel.CarouselLayoutManager" />
+
+                <LinearLayout
+                    android:id="@+id/trending_options"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="16dp"
+                    android:paddingTop="8dp"
+                    android:visibility="gone">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/trending_category"
+                        style="?materialIconButtonOutlinedStyle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:contentDescription="@string/category"
+                        android:tooltipText="@string/category"
+                        app:icon="@drawable/ic_frame" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/trending_region"
+                        style="?materialIconButtonFilledTonalStyle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="5dp"
+                        android:contentDescription="@string/region"
+                        android:tooltipText="@string/region"
+                        app:icon="@drawable/ic_region" />
+                </LinearLayout>
 
             </LinearLayout>
 
@@ -235,11 +211,13 @@
             android:text="@string/change_instance" />
     </LinearLayout>
 
-    <com.google.android.material.loadingindicator.LoadingIndicator
-        android:id="@+id/progress"
-        android:layout_width="wrap_content"
-        android:layout_height="match_parent"
-        android:layout_gravity="center"
+    <!-- Khung xương thay vòng chờ toàn màn khi chưa có kết quả đầu tiên -->
+    <include
+        android:id="@+id/skeleton"
+        layout="@layout/view_skeleton_list"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:visibility="gone"
         tools:visibility="gone" />
 
 </FrameLayout>

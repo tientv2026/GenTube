@@ -41,6 +41,13 @@ class AddChannelToGroupSheet : ExpandedBottomSheet(R.layout.dialog_add_channel_t
             requireDialog().dismiss()
         }
 
+        // a new group that already holds this channel
+        binding.newGroup.setOnClickListener {
+            viewModel.groupToEdit = SubscriptionGroup("", listOf(channelId), 0)
+            EditChannelGroupSheet().show(parentFragmentManager, null)
+            dismiss()
+        }
+
         lifecycleScope.launch(Dispatchers.IO) {
             val initialSubscriptionGroups = try {
                 UserDataRepositoryHelper.userDataRepository
@@ -52,6 +59,8 @@ class AddChannelToGroupSheet : ExpandedBottomSheet(R.layout.dialog_add_channel_t
 
             val modifiableGroups = initialSubscriptionGroups.toMutableList()
             withContext(Dispatchers.Main) {
+                // the name check in EditChannelGroupSheet compares against these
+                viewModel.groups.value = initialSubscriptionGroups
                 addToGroupAdapter.submitList(initialSubscriptionGroups)
 
                 binding.okay.setOnClickListener {

@@ -23,13 +23,17 @@ import com.github.libretube.api.obj.WatchHistoryEntryMetadata
 import com.github.libretube.db.obj.PlaylistBookmark
 import com.github.libretube.db.obj.SubscriptionGroup
 import com.github.libretube.enums.WatchHistoryStatus
-import com.github.libretube.extensions.toID
+import com.github.libretube.sync.toCreateVideo
+import com.github.libretube.sync.toExtendedPublicPlaylist
+import com.github.libretube.sync.toWatchHistoryItem
 import retrofit2.HttpException
 
-class LibreTubeSyncServerUserDataRepository : UserDataRepository {
+class LibreTubeSyncServerUserDataRepository(
+    private val apiOverride: com.github.libretube.api.ltsync.LibreTubeSyncServerApi? = null
+) : UserDataRepository {
     override var requiresLogin: Boolean = true
 
-    private val api get() = RetrofitInstance.libretubeSyncServerApi
+    private val api get() = apiOverride ?: RetrofitInstance.libretubeSyncServerApi
     private val baseUrl get() = RetrofitInstance.libretubeSyncServerUrl
 
     private suspend fun <T> tryHttpOrRaiseError(block: suspend () -> T): T {
@@ -145,20 +149,6 @@ class LibreTubeSyncServerUserDataRepository : UserDataRepository {
     override suspend fun getPlaylists(): List<Playlists> {
         return tryHttpOrRaiseError { api.getPlaylists().map { it.toPipedPlaylists() } }
     }
-
-    private fun StreamItem.toCreateVideo(): CreateVideo = CreateVideo(
-        id = url!!.toID(),
-        title = title.orEmpty(),
-        thumbnailUrl = thumbnail.orEmpty(),
-        duration = duration?.toInt() ?: -1,
-        uploadDate = uploaded,
-        uploader = Channel(
-            id = uploaderUrl!!.toID(),
-            name = uploaderName.orEmpty(),
-            avatar = uploaderAvatar,
-            verified = uploaderVerified == true
-        )
-    )
 
     override suspend fun addToPlaylist(
         playlistId: String,
@@ -308,14 +298,6 @@ class LibreTubeSyncServerUserDataRepository : UserDataRepository {
         )
     }
 
-    private fun WatchHistoryEntryMetadata.toWatchHistoryItem(): WatchHistoryItem {
-        return WatchHistoryItem(
-            addedDate = addedDate,
-            watchedState = if (finished) WatchedState.Completed else WatchedState.Watching,
-            positionMillis = positionMillis?.toInt()
-        )
-    }
-
     override suspend fun getWatchHistory(
         pageSize: Int,
         cursor: Any?,
@@ -397,23 +379,6 @@ class LibreTubeSyncServerUserDataRepository : UserDataRepository {
             }
         }
     }
-
-    private fun PlaylistBookmark.toExtendedPublicPlaylist(): ExtendedPublicPlaylist =
-        ExtendedPublicPlaylist(
-            playlist = ExtendedPlaylist(
-                id = playlistId,
-                title = playlistName.orEmpty(),
-                description = "", // TODO: also store and support playlist descriptions
-                thumbnailUrl = thumbnailUrl,
-                videoCount = videos.toLong()
-            ),
-            uploader = Channel(
-                id = uploaderUrl?.toID().orEmpty(),
-                avatar = uploaderAvatar,
-                name = uploader.orEmpty(),
-                verified = false
-            )
-        )
 
     override suspend fun createPlaylistBookmark(playlist: PlaylistBookmark) {
         tryHttpOrRaiseError {

@@ -1,0 +1,6 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="34dp" android:height="22dp"
+    android:viewportWidth="68" android:viewportHeight="44">
+    <path android:fillColor="@color/gentube_red" android:pathData="@string/gen_play_body" />
+    <path android:fillColor="?attr/colorOnSurface" android:pathData="@string/gen_play_triangle" />
+</vector>

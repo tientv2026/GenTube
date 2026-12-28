@@ -1,68 +1,37 @@
 package com.github.libretube.ui.adapters
 
-import android.content.Context
 import android.view.LayoutInflater
 import android.view.ViewGroup
-import androidx.fragment.app.FragmentManager
-import androidx.recyclerview.widget.RecyclerView
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.ListAdapter
 import com.github.libretube.R
 import com.github.libretube.databinding.SubscriptionGroupRowBinding
 import com.github.libretube.db.obj.SubscriptionGroup
-import com.github.libretube.repo.UserDataRepositoryHelper
-import com.github.libretube.ui.models.SubscriptionsViewModel
-import com.github.libretube.ui.sheets.EditChannelGroupSheet
 import com.github.libretube.ui.viewholders.SubscriptionGroupsViewHolder
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 
+/** Rows of "Quản lý nhóm": name and channel count; tapping a row edits the group. */
 class SubscriptionGroupsAdapter(
-    var groups: MutableList<SubscriptionGroup>,
-    private val viewModel: SubscriptionsViewModel,
-    private val parentFragmentManager: FragmentManager
-) : RecyclerView.Adapter<SubscriptionGroupsViewHolder>() {
-    override fun onCreateViewHolder(
-        parent: ViewGroup,
-        viewType: Int
-    ): SubscriptionGroupsViewHolder {
-        val layoutInflater = LayoutInflater.from(parent.context)
-        val binding = SubscriptionGroupRowBinding.inflate(layoutInflater, parent, false)
-        return SubscriptionGroupsViewHolder(binding)
-    }
+    private val onGroupClick: (SubscriptionGroup) -> Unit
+) : ListAdapter<SubscriptionGroup, SubscriptionGroupsViewHolder>(Diff) {
 
-    override fun getItemCount() = groups.size
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) = SubscriptionGroupsViewHolder(
+        SubscriptionGroupRowBinding.inflate(LayoutInflater.from(parent.context), parent, false)
+    )
 
     override fun onBindViewHolder(holder: SubscriptionGroupsViewHolder, position: Int) {
-        val subscriptionGroup = groups[position]
+        val group = getItem(position)
         holder.binding.apply {
-            groupName.text = subscriptionGroup.name
-
-            deleteGroup.setOnClickListener {
-                showDeleteDialog(root.context, position)
-            }
-
-            editGroup.setOnClickListener {
-                viewModel.groupToEdit = subscriptionGroup
-                EditChannelGroupSheet().show(parentFragmentManager, null)
-            }
+            groupName.text = group.name
+            val count = group.channels.size
+            groupCount.text = root.resources.getQuantityString(R.plurals.subs_channel_count, count, count)
+            root.setOnClickListener { onGroupClick(group) }
         }
     }
 
-    private fun showDeleteDialog(context: Context, position: Int) {
-        MaterialAlertDialogBuilder(context)
-            .setTitle(R.string.delete)
-            .setMessage(R.string.irreversible)
-            .setPositiveButton(R.string.okay) { _, _ ->
-                CoroutineScope(Dispatchers.IO).launch {
-                    UserDataRepositoryHelper.userDataRepository
-                        .deleteSubscriptionGroup(groups[position].id)
-
-                    groups.removeAt(position)
-                    viewModel.groups.postValue(groups)
-                }
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
+    private object Diff : DiffUtil.ItemCallback<SubscriptionGroup>() {
+        override fun areItemsTheSame(oldItem: SubscriptionGroup, newItem: SubscriptionGroup) =
+            oldItem.id == newItem.id
+        override fun areContentsTheSame(oldItem: SubscriptionGroup, newItem: SubscriptionGroup) =
+            oldItem == newItem && oldItem.id == newItem.id
     }
 }

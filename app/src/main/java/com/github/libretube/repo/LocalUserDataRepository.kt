@@ -230,7 +230,8 @@ class LocalUserDataRepository : UserDataRepository {
     }
 
     override suspend fun addToWatchHistory(watchHistoryEntry: WatchHistoryEntry) {
-        val watchHistoryItem = watchHistoryEntry.video.toWatchHistoryItem(watchHistoryEntry.metadata.videoId)
+        val watchedAt = watchHistoryEntry.metadata.addedDate.takeIf { it > 0 } ?: System.currentTimeMillis()
+        val watchHistoryItem = watchHistoryEntry.video.toWatchHistoryItem(watchHistoryEntry.metadata.videoId, watchedAt)
         Database.watchHistoryDao().insert(watchHistoryItem)
 
         // create watch position

@@ -3,7 +3,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <com.google.android.material.loadingindicator.LoadingIndicator
+    <com.github.libretube.ui.views.LoadingDots
         android:id="@+id/progress"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"

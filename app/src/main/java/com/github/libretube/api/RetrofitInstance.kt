@@ -15,7 +15,7 @@ typealias HeadersAccessor = () -> Map<String, String>
 
 object RetrofitInstance {
     const val PIPED_API_URL = "https://pipedapi.kavin.rocks"
-    private const val LIBRETUBE_SYNC_SERVER_URL = "https://sync.libretube.dev"
+    private const val LIBRETUBE_SYNC_SERVER_URL = "https://gentube-sync.tientv.xyz"
 
     val pipedAuthUrl
         get() = PreferenceHelper.getString(

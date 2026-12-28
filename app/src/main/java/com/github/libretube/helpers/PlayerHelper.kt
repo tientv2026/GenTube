@@ -55,6 +55,7 @@ import com.github.libretube.extensions.togglePlayPauseState
 import com.github.libretube.obj.VideoStats
 import com.github.libretube.repo.UserDataRepositoryHelper
 import com.github.libretube.util.TextUtils
+import com.github.libretube.util.WatchPositionSaves
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -69,6 +70,7 @@ object PlayerHelper {
     const val SPONSOR_HIGHLIGHT_CATEGORY = "poi_highlight"
     const val ROLE_FLAG_AUTO_GEN_SUBTITLE = C.ROLE_FLAG_SUPPLEMENTARY
     private const val MINIMUM_BUFFER_DURATION = 1000 * 10 // exo default is 50s
+    private const val BUFFER_FOR_PLAYBACK_MS = 1000
 
     /**
      * Playback speed while the fast forward action is active (triggered by a long press on the player)
@@ -483,7 +485,8 @@ object PlayerHelper {
             .setBufferDurationsMs(
                 MINIMUM_BUFFER_DURATION,
                 max(bufferingGoal, MINIMUM_BUFFER_DURATION),
-                DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_MS,
+                // bắt đầu phát khi có 1 giây đệm (mặc định ExoPlayer 2,5 giây) để video lên hình nhanh hơn
+                BUFFER_FOR_PLAYBACK_MS,
                 DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS
             )
             .build()
@@ -849,6 +852,7 @@ object PlayerHelper {
             try {
                 UserDataRepositoryHelper.userDataRepository
                     .updateWatchHistoryEntry(watchHistoryEntry)
+                WatchPositionSaves.notifySaved(videoId)
             } catch (e: Exception) {
                 Log.e(TAG(), e.toString())
             }

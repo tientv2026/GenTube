@@ -27,6 +27,7 @@ import com.github.libretube.helpers.DownloadHelper
 import com.github.libretube.helpers.PlayerHelper
 import com.github.libretube.helpers.PreferenceHelper
 import com.github.libretube.parcelable.DownloadData
+import com.github.libretube.util.VideoErrorReason
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -78,7 +79,7 @@ class DownloadDialog : DialogFragment() {
                 }
             }  catch (e: Exception) {
                 Log.e(TAG(), e.stackTraceToString())
-                context?.toastFromMainDispatcher(e.localizedMessage.orEmpty())
+                context?.let { it.toastFromMainDispatcher(VideoErrorReason.describe(it, e)) }
                 return@launch
             }
             initDownloadOptions(binding, response)

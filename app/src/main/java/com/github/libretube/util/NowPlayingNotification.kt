@@ -56,7 +56,12 @@ class NowPlayingNotification(
     ): MediaNotification {
         createCurrentContentIntent()?.let { mediaSession.setSessionActivity(it) }
         nProvider.setSmallIcon(R.drawable.ic_launcher_lockscreen)
-        return nProvider.createNotification(mediaSession, customLayout, actionFactory, onNotificationChangedCallback)
+        return nProvider.createNotification(
+            mediaSession,
+            customLayout,
+            actionFactory,
+            SafeNotificationCallback(onNotificationChangedCallback)
+        )
     }
 
     override fun handleCustomCommand(

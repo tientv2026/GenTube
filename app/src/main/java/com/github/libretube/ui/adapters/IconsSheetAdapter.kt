@@ -41,6 +41,8 @@ class IconsSheetAdapter : RecyclerView.Adapter<IconsSheetViewHolder>() {
             object Default :
                 AppIcon(R.string.defaultIcon, R.mipmap.ic_launcher, "Default")
 
+            object GenPlay : AppIcon(R.string.gen_play, R.mipmap.ic_gen_play, "GenPlay")
+
             object DefaultLight :
                 AppIcon(R.string.defaultIconLight, R.mipmap.ic_launcher_light, "DefaultLight")
 
@@ -57,6 +59,7 @@ class IconsSheetAdapter : RecyclerView.Adapter<IconsSheetViewHolder>() {
 
         val availableIcons = listOf(
             AppIcon.Default,
+            AppIcon.GenPlay,
             AppIcon.DefaultLight,
             AppIcon.Legacy,
             AppIcon.Gradient,

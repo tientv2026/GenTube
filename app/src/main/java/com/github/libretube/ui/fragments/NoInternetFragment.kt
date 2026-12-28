@@ -8,6 +8,7 @@ import com.github.libretube.R
 import com.github.libretube.databinding.FragmentNointernetBinding
 import com.github.libretube.helpers.NavigationHelper
 import com.github.libretube.helpers.NetworkHelper
+import com.github.libretube.ui.extensions.show
 import com.google.android.material.snackbar.Snackbar
 
 class NoInternetFragment: Fragment(R.layout.fragment_nointernet) {
@@ -16,16 +17,20 @@ class NoInternetFragment: Fragment(R.layout.fragment_nointernet) {
         super.onViewCreated(view, savedInstanceState)
 
         val binding = FragmentNointernetBinding.bind(view)
-        binding.retryButton.setOnClickListener {
-            if (NetworkHelper.isNetworkAvailable(requireContext())) {
-                NavigationHelper.restartMainActivity(requireContext())
-            } else {
-                Snackbar.make(binding.root, R.string.turnInternetOn, Snackbar.LENGTH_LONG).show()
+        binding.offlineState.show(
+            icon = R.drawable.ic_no_wifi,
+            title = R.string.offline_title,
+            body = R.string.offline_body,
+            primary = R.string.offline_view_downloads,
+            onPrimary = { findNavController().navigate(R.id.downloadsFragment) },
+            secondary = R.string.retry,
+            onSecondary = {
+                if (NetworkHelper.isNetworkAvailable(requireContext())) {
+                    NavigationHelper.restartMainActivity(requireContext())
+                } else {
+                    Snackbar.make(binding.root, R.string.turnInternetOn, Snackbar.LENGTH_LONG).show()
+                }
             }
-        }
-
-        binding.downloads.setOnClickListener {
-            findNavController().navigate(R.id.downloadsFragment)
-        }
+        )
     }
 }

@@ -2,6 +2,21 @@
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
+    <PreferenceCategory>
+
+        <SwitchPreferenceCompat
+            android:icon="@drawable/ic_trending"
+            android:persistent="false"
+            app:key="show_trends_tab"
+            app:title="@string/settings_show_trends" />
+
+        <Preference
+            android:icon="@drawable/ic_region"
+            app:key="region"
+            app:title="@string/trends_region_title" />
+
+    </PreferenceCategory>
+
     <PreferenceCategory app:title="@string/location">
 
         <ListPreference

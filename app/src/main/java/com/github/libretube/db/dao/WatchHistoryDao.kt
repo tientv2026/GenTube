@@ -22,7 +22,7 @@ data class WatchHistoryRow(
                 videoId = item.videoId,
                 finished = watchPosition?.let { DatabaseHelper.isVideoWatched(it, item.duration) }
                     ?: false,
-                addedDate = -1,
+                addedDate = item.watchedAt.takeIf { it > 0 } ?: -1,
                 positionMillis = watchPosition,
             ),
             video = item.toStreamItem()

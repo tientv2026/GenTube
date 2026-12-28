@@ -19,27 +19,29 @@ import kotlinx.coroutines.withContext
 
 class DeletePlaylistDialog : DialogFragment() {
     private lateinit var playlistId: String
+    private var playlistName: String = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         arguments?.let {
             playlistId = it.getString(IntentData.playlistId)!!
+            playlistName = it.getString(IntentData.playlistName).orEmpty()
         }
     }
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         return MaterialAlertDialogBuilder(requireContext())
-            .setTitle(R.string.deletePlaylist)
-            .setMessage(R.string.areYouSure)
-            .setPositiveButton(R.string.yes, null)
-            .setNegativeButton(R.string.cancel, null)
+            .setTitle(R.string.playlist_delete_title)
+            .setMessage(getString(R.string.playlist_delete_message, playlistName))
+            .setPositiveButton(R.string.playlist_delete_confirm, null)
+            .setNegativeButton(R.string.playlist_delete_cancel, null)
             .show()
             .apply {
                 getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                     lifecycleScope.launch(Dispatchers.IO) {
                         val success = PlaylistsHelper.deletePlaylist(playlistId)
                         context.toastFromMainDispatcher(
-                            if (success) R.string.success else R.string.fail
+                            if (success) R.string.playlist_deleted else R.string.fail
                         )
                         withContext(Dispatchers.Main) {
                             dismiss()

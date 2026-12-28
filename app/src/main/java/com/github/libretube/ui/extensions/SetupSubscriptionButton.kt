@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private const val UNDO_DURATION_MS = 5500
 
 fun TextView.setupSubscriptionButton(
     channelId: String?,
@@ -81,7 +82,7 @@ fun TextView.setupSubscriptionButton(
                         context,
                         rootView,
                         context.getString(R.string.unsubscribe_snackbar_message, channelName),
-                        1000
+                        UNDO_DURATION_MS
                     )
                     .setAction(R.string.undo, {
                         setSubscriptionState(true)

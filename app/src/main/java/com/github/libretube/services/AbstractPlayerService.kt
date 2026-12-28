@@ -39,12 +39,16 @@ import com.github.libretube.extensions.toastFromMainThread
 import com.github.libretube.extensions.updateParameters
 import com.github.libretube.helpers.PlayerHelper
 import com.github.libretube.helpers.PlayerHelper.getCurrentSegment
+import com.github.libretube.player.parser.AttestationRequiredException
 import com.github.libretube.ui.activities.MainActivity
 import com.github.libretube.util.DefaultTrackSelectorWithAudioQualitySupport
 import com.github.libretube.util.NowPlayingNotification
 import com.github.libretube.util.PlayingQueue
+import com.github.libretube.util.PlayerUiRules
 import com.github.libretube.util.PlayingQueueMode
+import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.MoreExecutors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -70,6 +74,9 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
     protected val sponsorBlockConfig = PlayerHelper.getSponsorBlockCategories()
     private var sponsorBlockSegments = listOf<Segment>()
 
+    // UUIDs of segments whose automatic skip the user undid; they play normally until the next video
+    private val undoneSponsorBlockSegments = mutableSetOf<String>()
+
     /**
      * Whether the service should automatically play the next video after the current video finished.
      *
@@ -88,8 +95,16 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
         }
 
         override fun onPlayerError(error: PlaybackException) {
-            // show a toast on errors
-            toastFromMainThread(error.localizedMessage.orEmpty())
+            if (generateSequence<Throwable>(error) { it.cause }.any { it is AttestationRequiredException }) {
+                val message = getString(R.string.playback_verification_required)
+                val failure = PlaybackException(message, null, PlaybackException.ERROR_CODE_IO_NO_PERMISSION)
+                sessions.forEach { it.setPlaybackException(failure) }
+                toastFromMainThread(message)
+                return
+            }
+            // Media3's own messages are English ("Source error", "Unexpected runtime error")
+            Log.e(TAG(), error.stackTraceToString())
+            toastFromMainThread(getString(R.string.player_error_body))
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
@@ -115,6 +130,7 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
     ): ListenableFuture<SessionResult> {
         when (customCommand.customAction) {
             START_SERVICE_ACTION -> {
+                com.github.libretube.util.StartupTiming.mark("start command")
                 PlayingQueue.queueMode =
                     if (isOfflinePlayer) PlayingQueueMode.OFFLINE else PlayingQueueMode.ONLINE
 
@@ -216,6 +232,19 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
                 sponsorBlockAutoSkip = args.getBoolean(PlayerCommand.SET_SB_AUTO_SKIP_ENABLED.name)
             }
 
+            args.containsKey(PlayerCommand.UNDO_SB_SKIP.name) -> {
+                val uuid = args.getString(PlayerCommand.UNDO_SB_SKIP.name) ?: return
+                val segment = sponsorBlockSegments.firstOrNull { it.uuid == uuid } ?: return
+                undoneSponsorBlockSegments.add(uuid)
+                exoPlayer?.seekTo((segment.segmentStartAndEnd.first * 1000f).toLong())
+            }
+
+            // the player was shrunk to the mini player: store the live position (same path as
+            // pause/end) so screens behind it, e.g. "Xem tiếp" on a playlist, see where it is
+            args.containsKey(PlayerCommand.SAVE_WATCH_POSITION.name) -> {
+                saveWatchPosition()
+            }
+
             args.containsKey(PlayerCommand.SET_AUTOPLAY_COUNTDOWN_ENABLED.name) -> {
                 shouldHandleAutoplay =
                     !args.getBoolean(PlayerCommand.SET_AUTOPLAY_COUNTDOWN_ENABLED.name)
@@ -257,6 +286,7 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
     @CallSuper
     open fun navigateVideo(videoId: String) {
         sponsorBlockSegments = emptyList()
+        undoneSponsorBlockSegments.clear()
         // Clear any exceptions we manually set
         sessions.forEach { it.setPlaybackException(null) }
         // Clearing media items and then calling prepare() will force the player into IDLE state and
@@ -280,6 +310,7 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
 
     protected fun setSponsorBlockSegments(segments: List<Segment>) {
         sponsorBlockSegments = segments
+        undoneSponsorBlockSegments.clear()
         if (!PlayerHelper.sponsorBlockEnabled) return
 
         updatePlaylistMetadata {
@@ -303,12 +334,48 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
             sponsorBlockConfig
         ) ?: return
 
+        if (currentSegment.uuid in undoneSponsorBlockSegments) return
+
         if (sbSkipOption in arrayOf(SbSkipOptions.AUTOMATIC, SbSkipOptions.AUTOMATIC_ONCE) && sponsorBlockAutoSkip) {
+            val positionMs = exoPlayer?.currentPosition ?: 0L
             exoPlayer?.seekTo(currentSegment.segmentStartAndEnd.second.toLong() * 1000)
             currentSegment.skipped = true
 
-            if (PlayerHelper.sponsorBlockNotifications) toastFromMainThread(R.string.segment_skipped)
+            if (PlayerHelper.sponsorBlockNotifications) {
+                notifySegmentSkipped(
+                    currentSegment,
+                    PlayerUiRules.skippedSeconds(positionMs, currentSegment.segmentStartAndEnd.second)
+                )
+            }
         }
+    }
+
+    /**
+     * Ask the connected player UI to show "SponsorBlock skipped n seconds" with Undo.
+     * A UI that shows it answers [SessionResult.RESULT_SUCCESS]; if none does (e.g. only the
+     * notification is connected), fall back to the old toast.
+     */
+    private fun notifySegmentSkipped(segment: Segment, skippedSeconds: Int) {
+        val args = bundleOf(
+            SB_SEGMENT_UUID to segment.uuid,
+            SB_SKIPPED_SECONDS to skippedSeconds
+        )
+        val results = sessions.flatMap { session ->
+            session.connectedControllers.map { controller ->
+                session.sendCustomCommand(controller, sbSegmentSkippedCommand, args)
+            }
+        }
+        val fallback = { toastFromMainThread(R.string.segment_skipped) }
+        if (results.isEmpty()) {
+            fallback()
+            return
+        }
+        val all = Futures.successfulAsList(results)
+        all.addListener({
+            val handled = runCatching { all.get() }.getOrNull().orEmpty()
+                .any { it?.resultCode == SessionResult.RESULT_SUCCESS }
+            if (!handled) fallback()
+        }, MoreExecutors.directExecutor())
     }
 
     protected fun updatePlaylistMetadata(updateAction: MediaMetadata.Builder.() -> Unit) {
@@ -366,12 +433,14 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
         mediaLibrarySession
 
     override fun onCreate() {
+        com.github.libretube.util.StartupTiming.mark("service onCreate")
         super.onCreate()
 
         notificationProvider = NowPlayingNotification(this)
         setMediaNotificationProvider(notificationProvider!!)
 
         createPlayerAndMediaSession()
+        com.github.libretube.util.StartupTiming.mark("service created")
     }
 
     open fun getIntentActivity(): Class<*> = MainActivity::class.java
@@ -570,6 +639,9 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
         private const val RUN_PLAYER_COMMAND_ACTION = "run_player_command_action"
         private const val RELOAD_VIDEO_ACTION = "reload_video_action"
         const val ON_NAVIGATE_VIDEO_ACTION_CALLBACK = "on_navigate_video_action_callback"
+        const val SB_SEGMENT_SKIPPED_ACTION = "sb_segment_skipped_action"
+        const val SB_SEGMENT_UUID = "sb_segment_uuid"
+        const val SB_SKIPPED_SECONDS = "sb_skipped_seconds"
 
         val startServiceCommand = SessionCommand(START_SERVICE_ACTION, Bundle.EMPTY)
         val stopServiceCommand = SessionCommand(STOP_SERVICE_ACTION, Bundle.EMPTY)
@@ -579,5 +651,6 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
             ON_NAVIGATE_VIDEO_ACTION_CALLBACK,
             Bundle.EMPTY
         )
+        val sbSegmentSkippedCommand = SessionCommand(SB_SEGMENT_SKIPPED_ACTION, Bundle.EMPTY)
     }
 }

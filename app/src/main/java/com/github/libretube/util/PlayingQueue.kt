@@ -12,11 +12,38 @@ import com.github.libretube.helpers.PlayerHelper
 import com.github.libretube.obj.ChannelIdentifier
 import com.github.libretube.util.PlayingQueue.queueMode
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import java.util.Collections
 
 object PlayingQueue {
     // queue is a synchronized list to be safely accessible from different coroutine threads
     private val queue = Collections.synchronizedList(mutableListOf<StreamItem>())
+    private val playlistSources = mutableMapOf<String, PlaylistSource>()
+
+    private val _changes = MutableStateFlow(0L)
+
+    /** Bumped on every change of the queue or of the current item, so the UI can refresh. */
+    val changes: StateFlow<Long> = _changes.asStateFlow()
+
+    private fun notifyChanged() = _changes.update { it + 1 }
+
+    fun playlistFor(videoId: String) = synchronized(queue) { playlistSources[videoId] }
+
+    private fun trackPlaylist(streams: List<StreamItem>, source: PlaylistSource) = synchronized(queue) {
+        streams.forEach { stream -> stream.url?.toID()?.let { playlistSources[it] = source } }
+    }
+
+    fun setPlaylist(streams: List<StreamItem>, source: PlaylistSource) {
+        clearJobs()
+        synchronized(queue) {
+            playlistSources.clear()
+            setStreams(streams)
+            trackPlaylist(streams, source)
+        }
+    }
     private var currentStream: StreamItem? = null
 
     private val queueJobs = mutableListOf<Job>()
@@ -43,8 +70,12 @@ object PlayingQueue {
 
     fun clear() {
         clearJobs()
-        queue.clear()
+        synchronized(queue) {
+            playlistSources.clear()
+            queue.clear()
+        }
         currentStream = null
+        notifyChanged()
     }
 
     /**
@@ -55,6 +86,9 @@ object PlayingQueue {
     fun clearAfterCurrent() {
         clearJobs()
         synchronized(queue) {
+            // a video opened from outside drops the items after the current one; playlist
+            // episodes still in the list stay playlist episodes (anh Tiên 2026-12-26), setStreams
+            // forgets the sources of the dropped items
             val newQueue = queue.filterIndexed { index, item -> index <= currentIndex() }
             setStreams(newQueue)
         }
@@ -70,12 +104,15 @@ object PlayingQueue {
             queue.remove(stream)
             queue.add(stream)
         }
+        notifyChanged()
     }
 
     fun addAsNext(streamItem: StreamItem) = synchronized(queue) {
         if (currentStream == streamItem) return
         if (queue.contains(streamItem)) queue.remove(streamItem)
-        queue.add(currentIndex() + 1, streamItem)
+        // an empty queue has no current item: its "next" slot is the end of the list
+        queue.add((currentIndex() + 1).coerceAtMost(queue.size), streamItem)
+        notifyChanged()
     }
 
     // return the next item, or if repeating enabled and no video left, the first one of the queue
@@ -106,6 +143,7 @@ object PlayingQueue {
         currentStream = streamItem
 
         if (!contains(streamItem)) add(streamItem)
+        notifyChanged()
     }
 
     fun isNotEmpty() = queue.isNotEmpty()
@@ -122,6 +160,16 @@ object PlayingQueue {
 
     fun getCurrent(): StreamItem? = currentStream
 
+    /** Label of the queue button, see [PlayerUiRules.queueLabel]. */
+    fun queueLabel(): QueueLabel = synchronized(queue) {
+        val keys = queue.map { playlistSources[it.url?.toID()]?.queueKey }
+        val currentId = currentStream?.url?.toID()
+        // not currentIndex(): a current item that is not queued yet (new playlist set, the new
+        // episode still loading) must not be shown as the first item (M2)
+        val index = queue.indexOfFirst { it.url?.toID() == currentId }
+        PlayerUiRules.queueLabel(keys, index, currentId?.let { playlistSources[it]?.total })
+    }
+
     fun contains(streamItem: StreamItem) = synchronized(queue) {
         queue.any { it.url?.toID() == streamItem.url?.toID() }
     }
@@ -130,18 +178,23 @@ object PlayingQueue {
     fun getStreams() = queue.toList()
 
     fun setStreams(streams: List<StreamItem>) = synchronized(queue) {
+        playlistSources.keys.retainAll(streams.mapNotNull { it.url?.toID() }.toSet())
         queue.clear()
 
         queue.addAll(streams)
+        notifyChanged()
     }
 
     fun remove(index: Int) = synchronized(queue) {
-        queue.removeAt(index)
+        val removed = queue.removeAt(index)
+        if (!contains(removed)) removed.url?.toID()?.let(playlistSources::remove)
+        notifyChanged()
         return@synchronized
     }
 
     fun move(from: Int, to: Int) = synchronized(queue) {
         queue.move(from, to)
+        notifyChanged()
     }
 
     /**
@@ -175,13 +228,14 @@ object PlayingQueue {
     }
 
     private suspend fun fetchMoreFromPlaylist(
-        playlistId: String,
+        source: PlaylistSource,
         nextPage: String?,
         isMainList: Boolean
     ) {
         var playlistNextPage = nextPage
         while (playlistNextPage != null) {
-            MediaServiceRepository.instance.getPlaylistNextPage(playlistId, playlistNextPage).run {
+            MediaServiceRepository.instance.getPlaylistNextPage(source.id, playlistNextPage).run {
+                trackPlaylist(relatedStreams, source)
                 addToQueueAsync(relatedStreams, isMainList = isMainList)
                 playlistNextPage = this.nextpage
             }
@@ -190,10 +244,12 @@ object PlayingQueue {
 
     fun insertPlaylist(playlistId: String, playlistType: PlaylistType, newCurrentStream: StreamItem?) = runCatchingIO {
         val playlist = PlaylistsHelper.getPlaylist(playlistId, playlistType)
+        val source = PlaylistSource(playlistId, playlistType, playlist.name, playlist.thumbnailUrl, playlist.videos)
+        trackPlaylist(playlist.relatedStreams, source)
         val isMainList = newCurrentStream != null
         addToQueueAsync(playlist.relatedStreams, newCurrentStream, isMainList)
         if (playlist.nextpage == null) return@runCatchingIO
-        fetchMoreFromPlaylist(playlistId, playlist.nextpage, isMainList)
+        fetchMoreFromPlaylist(source, playlist.nextpage, isMainList)
     }.let { queueJobs.add(it) }
 
     private suspend fun fetchMoreFromChannel(channelId: String, nextPage: String?) {

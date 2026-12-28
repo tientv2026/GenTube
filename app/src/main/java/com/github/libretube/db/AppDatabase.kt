@@ -5,12 +5,16 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import com.github.libretube.db.dao.CustomInstanceDao
+import com.github.libretube.db.dao.HiddenVideoDao
 import com.github.libretube.db.dao.DownloadDao
 import com.github.libretube.db.dao.LocalPlaylistsDao
 import com.github.libretube.db.dao.LocalSubscriptionDao
+import com.github.libretube.db.dao.SubscriptionDateDao
 import com.github.libretube.db.dao.PlaylistBookmarkDao
+import com.github.libretube.db.dao.PlaylistHistoryDao
 import com.github.libretube.db.dao.SearchHistoryDao
 import com.github.libretube.db.dao.SubscriptionGroupsDao
+import com.github.libretube.db.dao.SyncDao
 import com.github.libretube.db.dao.SubscriptionsFeedDao
 import com.github.libretube.db.dao.WatchHistoryDao
 import com.github.libretube.db.dao.WatchPositionDao
@@ -21,13 +25,25 @@ import com.github.libretube.db.obj.DownloadItem
 import com.github.libretube.db.obj.DownloadPlaylist
 import com.github.libretube.db.obj.DownloadPlaylistVideosCrossRef
 import com.github.libretube.db.obj.DownloadSponsorBlockSegment
+import com.github.libretube.db.obj.HiddenVideo
 import com.github.libretube.db.obj.LocalPlaylist
 import com.github.libretube.db.obj.LocalPlaylistItem
 import com.github.libretube.db.obj.LocalSubscription
 import com.github.libretube.db.obj.PlaylistBookmark
+import com.github.libretube.db.obj.PlaylistHistoryItem
 import com.github.libretube.db.obj.SearchHistoryItem
+import com.github.libretube.db.obj.SubscriptionDate
 import com.github.libretube.db.obj.SubscriptionGroup
 import com.github.libretube.db.obj.SubscriptionsFeedItem
+import com.github.libretube.db.obj.SyncBookmark
+import com.github.libretube.db.obj.SyncGroup
+import com.github.libretube.db.obj.SyncGroupChannel
+import com.github.libretube.db.obj.SyncOutbox
+import com.github.libretube.db.obj.SyncPlaylist
+import com.github.libretube.db.obj.SyncPlaylistVideo
+import com.github.libretube.db.obj.SyncState
+import com.github.libretube.db.obj.SyncSubscription
+import com.github.libretube.db.obj.SyncWatch
 import com.github.libretube.db.obj.WatchHistoryItem
 import com.github.libretube.db.obj.WatchPosition
 
@@ -39,6 +55,7 @@ import com.github.libretube.db.obj.WatchPosition
         CustomInstance::class,
         LocalSubscription::class,
         PlaylistBookmark::class,
+        PlaylistHistoryItem::class,
         LocalPlaylist::class,
         LocalPlaylistItem::class,
         Download::class,
@@ -48,9 +65,20 @@ import com.github.libretube.db.obj.WatchPosition
         DownloadPlaylist::class,
         DownloadPlaylistVideosCrossRef::class,
         SubscriptionGroup::class,
-        SubscriptionsFeedItem::class
+        SubscriptionsFeedItem::class,
+        SubscriptionDate::class,
+        HiddenVideo::class,
+        SyncSubscription::class,
+        SyncGroup::class,
+        SyncGroupChannel::class,
+        SyncPlaylist::class,
+        SyncPlaylistVideo::class,
+        SyncBookmark::class,
+        SyncWatch::class,
+        SyncOutbox::class,
+        SyncState::class
     ],
-    version = 25,
+    version = 30,
     autoMigrations = [
         AutoMigration(from = 7, to = 8),
         AutoMigration(from = 8, to = 9),
@@ -62,6 +90,11 @@ import com.github.libretube.db.obj.WatchPosition
         AutoMigration(from = 20, to = 21),
         AutoMigration(from = 23, to = 24, spec = DatabaseHolder.MIGRATION_23_24::class),
         AutoMigration(from = 24, to = 25),
+        AutoMigration(from = 25, to = 26),
+        AutoMigration(from = 26, to = 27),
+        AutoMigration(from = 27, to = 28),
+        AutoMigration(from = 28, to = 29),
+        AutoMigration(from = 29, to = 30),
     ]
 )
 @TypeConverters(Converters::class)
@@ -70,6 +103,8 @@ abstract class AppDatabase : RoomDatabase() {
      * Watch History
      */
     abstract fun watchHistoryDao(): WatchHistoryDao
+
+    abstract fun playlistHistoryDao(): PlaylistHistoryDao
 
     /**
      * Watch Positions
@@ -90,6 +125,10 @@ abstract class AppDatabase : RoomDatabase() {
      * Local Subscriptions
      */
     abstract fun localSubscriptionDao(): LocalSubscriptionDao
+
+    abstract fun subscriptionDateDao(): SubscriptionDateDao
+
+    abstract fun hiddenVideoDao(): HiddenVideoDao
 
     /**
      * Bookmarked Playlists
@@ -115,4 +154,9 @@ abstract class AppDatabase : RoomDatabase() {
      * Locally cached subscription feed
      */
     abstract fun feedDao(): SubscriptionsFeedDao
+
+    /**
+     * Bản sao đồng bộ ngoại tuyến (Tài khoản GenTube)
+     */
+    abstract fun syncDao(): SyncDao
 }

@@ -5,47 +5,73 @@ import android.view.ViewGroup
 import androidx.core.os.bundleOf
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
+import androidx.recyclerview.widget.RecyclerView
+import com.github.libretube.R
 import com.github.libretube.api.obj.WatchHistoryEntry
 import com.github.libretube.constants.IntentData
-import com.github.libretube.databinding.VideoRowBinding
-import com.github.libretube.db.DatabaseHolder
-import com.github.libretube.db.obj.WatchHistoryItem
+import com.github.libretube.databinding.HistoryDayHeaderBinding
+import com.github.libretube.databinding.HistoryVideoItemBinding
 import com.github.libretube.extensions.toID
 import com.github.libretube.extensions.toLocalDate
 import com.github.libretube.helpers.ImageHelper
 import com.github.libretube.helpers.NavigationHelper
 import com.github.libretube.parcelable.PlayerData
-import com.github.libretube.ui.adapters.callbacks.DiffUtilItemCallback
 import com.github.libretube.ui.base.BaseActivity
 import com.github.libretube.ui.extensions.setFormattedDuration
 import com.github.libretube.ui.extensions.setWatchProgressLength
 import com.github.libretube.ui.sheets.VideoOptionsBottomSheet
-import com.github.libretube.ui.viewholders.WatchHistoryViewHolder
+import com.github.libretube.util.HistoryDay
+import com.github.libretube.util.HistoryListItem
 import com.github.libretube.util.TextUtils
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
+/** Lịch sử video: tiêu đề ngày + hàng video có nút ×. */
 class WatchHistoryAdapter(
     private val isVideoDownloaded: (String) -> Boolean,
     private val getWatchPosition: (String) -> Long?,
-    private val onWatchStatusChanged: (WatchHistoryEntry, Boolean) -> Unit
-) :
-    ListAdapter<WatchHistoryEntry, WatchHistoryViewHolder>(DiffUtilItemCallback()) {
+    private val onWatchStatusChanged: (WatchHistoryEntry, Boolean) -> Unit,
+    private val onRemove: (WatchHistoryEntry) -> Unit,
+    private val onPlayAll: () -> Unit
+) : ListAdapter<HistoryListItem, RecyclerView.ViewHolder>(DIFF) {
 
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): WatchHistoryViewHolder {
-        val layoutInflater = LayoutInflater.from(parent.context)
-        val binding = VideoRowBinding.inflate(layoutInflater, parent, false)
-        return WatchHistoryViewHolder(binding)
+    class HeaderHolder(val binding: HistoryDayHeaderBinding) : RecyclerView.ViewHolder(binding.root)
+    class VideoHolder(val binding: HistoryVideoItemBinding) : RecyclerView.ViewHolder(binding.root)
+
+    override fun getItemViewType(position: Int) =
+        if (getItem(position) is HistoryListItem.Header) TYPE_HEADER else TYPE_VIDEO
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+        val inflater = LayoutInflater.from(parent.context)
+        return if (viewType == TYPE_HEADER) {
+            HeaderHolder(HistoryDayHeaderBinding.inflate(inflater, parent, false))
+        } else {
+            VideoHolder(HistoryVideoItemBinding.inflate(inflater, parent, false))
+        }
     }
 
-    override fun onBindViewHolder(holder: WatchHistoryViewHolder, position: Int) {
-        val item =  getItem(position)!!
-        val video = item.video
+    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+        when (val item = getItem(position)) {
+            is HistoryListItem.Header -> with((holder as HeaderHolder).binding) {
+                dayTitle.setText(
+                    when (item.day) {
+                        HistoryDay.TODAY -> R.string.history_day_today
+                        HistoryDay.YESTERDAY -> R.string.history_day_yesterday
+                        HistoryDay.THIS_WEEK -> R.string.history_day_this_week
+                        HistoryDay.EARLIER -> R.string.history_day_earlier
+                    }
+                )
+                playAll.isVisible = item.showPlayAll
+                playAll.setOnClickListener { onPlayAll() }
+            }
+            is HistoryListItem.Entry -> bindVideo(holder as VideoHolder, item.entry)
+        }
+    }
 
-        holder.binding.apply {
+    private fun bindVideo(holder: VideoHolder, item: WatchHistoryEntry) {
+        val video = item.video
+        holder.binding.remove.setOnClickListener { onRemove(item) }
+        holder.binding.video.apply {
             videoTitle.text = video.title
             channelName.text = video.uploaderName
             videoInfo.text =
@@ -84,7 +110,8 @@ class WatchHistoryAdapter(
                 ) { _, result ->
                     val isVideoWatched = result.getBoolean(VideoOptionsBottomSheet.IS_VIDEO_WATCHED)
                     onWatchStatusChanged(item, isVideoWatched)
-                    currentList.indexOf(item).takeIf { it >= 0 }?.let(::notifyItemChanged)
+                    currentList.indexOfFirst { it is HistoryListItem.Entry && it.entry == item }
+                        .takeIf { it >= 0 }?.let(::notifyItemChanged)
                 }
                 val sheet = VideoOptionsBottomSheet()
                 sheet.arguments = bundleOf(IntentData.streamItem to video)
@@ -97,6 +124,22 @@ class WatchHistoryAdapter(
                 video.duration
             ) else watchProgress.isGone = true
             downloadBadge.isVisible = isVideoDownloaded(video.url!!.toID())
+        }
+    }
+
+    companion object {
+        private const val TYPE_HEADER = 0
+        private const val TYPE_VIDEO = 1
+
+        private val DIFF = object : DiffUtil.ItemCallback<HistoryListItem>() {
+            override fun areItemsTheSame(a: HistoryListItem, b: HistoryListItem) = when {
+                a is HistoryListItem.Header && b is HistoryListItem.Header -> a.day == b.day
+                a is HistoryListItem.Entry && b is HistoryListItem.Entry ->
+                    a.entry.metadata.videoId == b.entry.metadata.videoId
+                else -> false
+            }
+
+            override fun areContentsTheSame(a: HistoryListItem, b: HistoryListItem) = a == b
         }
     }
 }

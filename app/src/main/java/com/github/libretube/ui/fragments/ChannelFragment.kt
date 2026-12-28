@@ -4,7 +4,6 @@ import android.os.Bundle
 import android.util.Log
 import android.view.View
 import androidx.core.os.bundleOf
-import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
@@ -18,6 +17,9 @@ import com.github.libretube.api.MediaServiceRepository
 import com.github.libretube.api.obj.ChannelTab
 import com.github.libretube.constants.IntentData
 import com.github.libretube.databinding.FragmentChannelBinding
+import com.github.libretube.enums.ShareObjectType
+import com.github.libretube.obj.ShareData
+import com.github.libretube.helpers.ShareHelper
 import com.github.libretube.extensions.TAG
 import com.github.libretube.extensions.formatShort
 import com.github.libretube.extensions.toastFromMainDispatcher
@@ -28,6 +30,7 @@ import com.github.libretube.obj.ChannelIdentifier
 import com.github.libretube.ui.extensions.setupSubscriptionButton
 import com.github.libretube.ui.models.ChannelViewModel
 import com.github.libretube.ui.sheets.ChannelOptionsBottomSheet
+import com.github.libretube.util.VideoErrorReason
 import com.google.android.material.tabs.TabLayoutMediator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -102,7 +105,10 @@ class ChannelFragment : Fragment(R.layout.fragment_channel) {
 
     private fun fetchChannel() = lifecycleScope.launch {
         isLoading = true
-        _binding?.channelRefresh?.isRefreshing = true
+        _binding?.let {
+            it.channelSkeleton.isVisible = !it.channelCoordinator.isVisible
+            it.channelRefresh.isRefreshing = it.channelCoordinator.isVisible
+        }
         viewModel.clear()
 
         val channel = try {
@@ -111,10 +117,11 @@ class ChannelFragment : Fragment(R.layout.fragment_channel) {
             }
         } catch (e: Exception) {
             Log.e(TAG(), e.stackTraceToString())
-            context?.toastFromMainDispatcher(e.localizedMessage.orEmpty())
+            context?.let { it.toastFromMainDispatcher(VideoErrorReason.describe(it, e)) }
             return@launch
         } finally {
             _binding?.channelRefresh?.isRefreshing = false
+            _binding?.channelSkeleton?.isVisible = false
             isLoading = false
         }
         val binding = _binding ?: return@launch
@@ -146,6 +153,15 @@ class ChannelFragment : Fragment(R.layout.fragment_channel) {
                 }
                 .show(childFragmentManager)
         }
+        binding.channelShare.setOnClickListener {
+            ShareHelper.shareLink(
+                childFragmentManager,
+                requireContext(),
+                channelId,
+                ShareObjectType.CHANNEL,
+                ShareData(title = channelName, previewImageUrl = channel.avatarUrl)
+            )
+        }
         isLoading = false
         binding.channelRefresh.isRefreshing = false
 
@@ -165,12 +181,6 @@ class ChannelFragment : Fragment(R.layout.fragment_channel) {
             R.string.subscribers,
             channel.subscriberCount.formatShort()
         )
-        if (channel.description.orEmpty().isBlank()) {
-            binding.channelDescription.isGone = true
-        } else {
-            binding.channelDescription.text = channel.description.orEmpty().trim()
-        }
-
         ImageHelper.loadImage(channel.bannerUrl, binding.channelBanner)
         ImageHelper.loadImage(channel.avatarUrl, binding.channelImage, true)
 
@@ -188,20 +198,26 @@ class ChannelFragment : Fragment(R.layout.fragment_channel) {
             )
         }
 
-        val tabList = channel.tabs.filter { it.data.isNotEmpty() }.map {
+        val sourceTabs = channel.tabs.filter { it.data.isNotEmpty() }
+        val tabList = sourceTabs.map {
             val tabName = tabNamesMap[it.name]?.let { getString(it) }
                 ?: it.name.replaceFirstChar(Char::titlecase)
             ChannelTab(tabName, it.data)
         }
+        val tabKeys = sourceTabs.map { it.name }
+        // the "About" tab always comes last
+        val tabTitles = tabList.map { it.name } + getString(R.string.about)
 
         val selectedTab = binding.pager.currentItem
         channelContentAdapter = ChannelContentAdapter(
             tabList,
+            tabKeys,
+            channel.description.orEmpty().trim(),
             this@ChannelFragment
         )
         binding.pager.adapter = channelContentAdapter
         TabLayoutMediator(binding.tabParent, binding.pager) { tab, position ->
-            tab.text = tabList[position].name
+            tab.text = tabTitles[position]
         }.attach()
 
         binding.pager.setCurrentItem(selectedTab, false)
@@ -210,13 +226,23 @@ class ChannelFragment : Fragment(R.layout.fragment_channel) {
 
 class ChannelContentAdapter(
     private val list: List<ChannelTab>,
+    private val keys: List<String>,
+    private val description: String,
     fragment: Fragment
 ) : FragmentStateAdapter(fragment) {
-    override fun getItemCount() = list.size
+    override fun getItemCount() = list.size + 1
 
-    override fun createFragment(position: Int) = ChannelContentFragment().apply {
-        arguments = bundleOf(
-            IntentData.tabData to list[position],
-        )
+    override fun createFragment(position: Int): Fragment {
+        if (position >= list.size) {
+            return ChannelAboutFragment().apply {
+                arguments = bundleOf(ChannelAboutFragment.ARG_DESCRIPTION to description)
+            }
+        }
+        return ChannelContentFragment().apply {
+            arguments = bundleOf(
+                IntentData.tabData to list[position],
+                ChannelContentFragment.ARG_IS_PLAYLISTS to (keys[position] == "playlists"),
+            )
+        }
     }
 }

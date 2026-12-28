@@ -77,6 +77,7 @@ import com.github.libretube.ui.models.ChaptersViewModel
 import com.github.libretube.ui.models.CommonPlayerViewModel
 import com.github.libretube.ui.models.PlayerViewModel
 import com.github.libretube.ui.sheets.BaseBottomSheet
+import com.github.libretube.ui.activities.MainActivity
 import com.github.libretube.ui.sheets.ChaptersBottomSheet
 import com.github.libretube.ui.sheets.PlaybackOptionsSheet
 import com.github.libretube.ui.sheets.PlayingQueueSheet
@@ -271,23 +272,7 @@ class CustomExoPlayerView(
         }
 
         // enable the chapters dialog in the player
-        binding.chapterName.setOnClickListener {
-            val sheet = chaptersBottomSheet ?: ChaptersBottomSheet()
-                .apply {
-                    arguments = bundleOf(
-                        IntentData.duration to player.duration.div(1000)
-                    )
-                }
-                .also {
-                    chaptersBottomSheet = it
-                }
-
-            if (sheet.isVisible) {
-                sheet.dismiss()
-            } else {
-                sheet.show(activity.supportFragmentManager)
-            }
-        }
+        binding.chapterName.setOnClickListener { toggleChaptersSheet() }
 
         supportFragmentManager.setFragmentResultListener(
             PlayingQueueSheet.PLAYING_QUEUE_REQUEST_KEY,
@@ -297,9 +282,7 @@ class CustomExoPlayerView(
                 args.getString(IntentData.videoId) ?: return@setFragmentResultListener
             )
         }
-        binding.queueToggle.setOnClickListener {
-            PlayingQueueSheet().show(supportFragmentManager, null)
-        }
+        binding.queueToggle.setOnClickListener { showQueueSheet() }
 
         updateMarginsByFullscreenMode()
 
@@ -454,6 +437,38 @@ class CustomExoPlayerView(
     }
 
     /**
+     * Open (or close, if already open) the chapters sheet. Also used by the "Mục lục" button
+     * below the player.
+     */
+    fun toggleChaptersSheet() {
+        val player = player ?: return
+        val sheet = chaptersBottomSheet ?: ChaptersBottomSheet()
+            .apply {
+                arguments = bundleOf(
+                    IntentData.duration to player.duration.div(1000)
+                )
+            }
+            .also {
+                chaptersBottomSheet = it
+            }
+
+        if (sheet.isVisible) {
+            sheet.dismiss()
+        } else {
+            sheet.show(activity.supportFragmentManager)
+        }
+    }
+
+    /** Open the playing queue sheet. Also used by the "Danh sách · Tiếp theo" button below the player. */
+    fun showQueueSheet() {
+        // "Tìm thêm video" needs the search bar of the main screen
+        val canFindMore = activity is MainActivity
+        PlayingQueueSheet()
+            .apply { arguments = bundleOf(PlayingQueueSheet.ARG_CAN_FIND_MORE to canFindMore) }
+            .show(supportFragmentManager, null)
+    }
+
+    /**
      * Set the name of the video chapter in the [CustomExoPlayerView]
      * @param forceUpdate Update the current chapter name no matter if the seek bar is scrubbed
      * @param enqueueNew set a timeout to automatically repeat this function again in 100ms
@@ -585,6 +600,9 @@ class CustomExoPlayerView(
         }
     }
 
+    /** Set by the player screen when picture-in-picture is available; adds the last option row. */
+    var onPictureInPicture: (() -> Unit)? = null
+
     fun getOptionsMenuItems(): List<BottomSheetItem> = listOf(
         BottomSheetItem(
             BottomSheetItemTitle.Text(context.getString(R.string.repeat_mode)),
@@ -670,6 +688,15 @@ class CustomExoPlayerView(
             R.drawable.ic_info
         ) {
             onStatsClicked()
+        }
+    ) + listOfNotNull(
+        onPictureInPicture?.let { enterPip ->
+            BottomSheetItem(
+                BottomSheetItemTitle.Text(context.getString(R.string.pip)),
+                R.drawable.ic_open
+            ) {
+                enterPip()
+            }
         }
     )
 
@@ -1221,7 +1248,8 @@ class CustomExoPlayerView(
             if (playerCallback.isVideoLive()) context.getString(R.string.live) else DateUtils.formatElapsedTime(
                 position
             )
-        binding.timeLeft.text = "-${DateUtils.formatElapsedTime(timeLeft)}"
+        binding.timeLeft.text =
+            if (playerCallback.isVideoLive() || duration <= 0L) "" else "-${DateUtils.formatElapsedTime(timeLeft.coerceAtLeast(0))}"
 
         runnableHandler.postDelayed(100, UPDATE_POSITION_TOKEN, this::updateCurrentPosition)
     }

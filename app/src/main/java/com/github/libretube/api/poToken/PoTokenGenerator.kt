@@ -6,6 +6,7 @@ import android.util.Log
 import android.webkit.CookieManager
 import com.github.libretube.BuildConfig
 import com.github.libretube.LibreTubeApp
+import com.github.libretube.util.StartupTiming
 import kotlinx.coroutines.runBlocking
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.services.youtube.InnertubeClientRequestInfo
@@ -45,6 +46,7 @@ class PoTokenGenerator : PoTokenProvider {
                 val shouldRecreate = webPoTokenGenerator == null || forceRecreate || webPoTokenGenerator!!.isExpired()
 
                 if (shouldRecreate) {
+                    StartupTiming.mark("poToken webview recreate")
                     val innertubeClientRequestInfo = InnertubeClientRequestInfo.ofWebClient()
                     innertubeClientRequestInfo.clientInfo.clientVersion =
                         YoutubeParsingHelper.getClientVersion()
@@ -69,6 +71,7 @@ class PoTokenGenerator : PoTokenProvider {
                     }
                 }
 
+                if (shouldRecreate) StartupTiming.mark("poToken webview ready")
                 return@synchronized Triple(
                     webPoTokenGenerator!!,
                     webPoTokenVisitorData!!,
@@ -98,6 +101,7 @@ class PoTokenGenerator : PoTokenProvider {
         }
 
 
+        StartupTiming.mark("poToken generated")
         if (BuildConfig.DEBUG) {
             Log.d(
                 TAG, "poToken for $videoId: $poToken, visitor_data=$visitorData"

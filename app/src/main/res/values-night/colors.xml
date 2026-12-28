@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="splash_screen_icon_color">#ccc</color>
+    <color name="loading_dots">#C7CED4</color>
+    <color name="skeleton_fill">#202023</color>
+    <color name="empty_secondary_text">#FF687F</color>
+    <color name="gentube_secondary_bg">#202023</color>
+    <color name="gentube_selected_bg">#42131F</color>
+    <color name="gentube_divider">#303033</color>
 </resources>

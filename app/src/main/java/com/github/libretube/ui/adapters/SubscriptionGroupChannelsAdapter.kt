@@ -8,7 +8,6 @@ import com.github.libretube.databinding.SubscriptionGroupChannelRowBinding
 import com.github.libretube.db.obj.SubscriptionGroup
 import com.github.libretube.extensions.toID
 import com.github.libretube.helpers.ImageHelper
-import com.github.libretube.helpers.NavigationHelper
 import com.github.libretube.ui.adapters.callbacks.DiffUtilItemCallback
 import com.github.libretube.ui.viewholders.SubscriptionGroupChannelRowViewHolder
 
@@ -29,9 +28,8 @@ class SubscriptionGroupChannelsAdapter(
     override fun onBindViewHolder(holder: SubscriptionGroupChannelRowViewHolder, position: Int) {
         val channel = getItem(holder.bindingAdapterPosition)
         holder.binding.apply {
-            root.setOnClickListener {
-                NavigationHelper.navigateChannel(root.context, channel.url)
-            }
+            // the row picks the channel; opening the channel here would leave the half-edited group
+            root.setOnClickListener { channelIncluded.toggle() }
             subscriptionChannelName.text = channel.name
             ImageHelper.loadImage(channel.avatar, subscriptionChannelImage, true)
 

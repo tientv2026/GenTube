@@ -15,6 +15,7 @@ import com.github.libretube.constants.IntentData
 import com.github.libretube.databinding.FragmentChannelContentBinding
 import com.github.libretube.extensions.ceilHalf
 import com.github.libretube.extensions.parcelable
+import com.github.libretube.ui.extensions.show
 import com.github.libretube.ui.adapters.SearchResultsAdapter
 import com.github.libretube.ui.base.DynamicLayoutManagerFragment
 import com.github.libretube.ui.models.ChannelViewModel
@@ -29,6 +30,7 @@ class ChannelContentFragment : DynamicLayoutManagerFragment(R.layout.fragment_ch
     private val viewModel: ChannelViewModel by viewModels({ requireParentFragment() })
     private val adapter = SearchResultsAdapter()
     private lateinit var tab: ChannelTab
+    private var isPlaylists = false
 
     private val sortChipsNames = mapOf(
         "latest" to R.string.channel_sort_latest,
@@ -49,6 +51,7 @@ class ChannelContentFragment : DynamicLayoutManagerFragment(R.layout.fragment_ch
         binding.channelRecView.adapter = adapter
 
         tab = requireArguments().parcelable<ChannelTab>(IntentData.tabData)!!
+        isPlaylists = requireArguments().getBoolean(ARG_IS_PLAYLISTS)
         var resetScroll = false
 
         binding.sortingChips.setOnCheckedStateChangeListener { group, checkedIds ->
@@ -68,7 +71,12 @@ class ChannelContentFragment : DynamicLayoutManagerFragment(R.layout.fragment_ch
 
                 launch {
                     adapter.loadStateFlow.collect {
-                        binding.progressBar.isVisible = it.refresh is LoadState.Loading
+                        val refresh = it.refresh
+                        binding.skeleton.root.isVisible = refresh is LoadState.Loading
+                        val isEmpty = refresh is LoadState.NotLoading && adapter.itemCount == 0
+                        binding.channelRecView.isVisible = !isEmpty && refresh !is LoadState.Error
+                        binding.noResults.root.isVisible = isEmpty || refresh is LoadState.Error
+                        if (refresh is LoadState.Error) showErrorState() else if (isEmpty) showEmptyState()
 
                         if (it.refresh is LoadState.NotLoading && resetScroll) {
                             binding.channelRecView.scrollToPosition(0)
@@ -83,6 +91,18 @@ class ChannelContentFragment : DynamicLayoutManagerFragment(R.layout.fragment_ch
             setSortingChips(it)
         }
     }
+
+    private fun showEmptyState() = binding.noResults.show(
+        if (isPlaylists) R.drawable.ic_playlist else R.drawable.ic_video,
+        if (isPlaylists) R.string.channel_playlists_empty else R.string.channel_tab_empty
+    )
+
+    private fun showErrorState() = binding.noResults.show(
+        R.drawable.ic_video,
+        R.string.error,
+        primary = R.string.retry,
+        onPrimary = { adapter.retry() }
+    )
 
     fun setSortingChips(sortingChips: Map<String, String>?) {
         binding.sortingChipsContainer.isVisible = sortingChips?.isNotEmpty() ?: false
@@ -115,5 +135,9 @@ class ChannelContentFragment : DynamicLayoutManagerFragment(R.layout.fragment_ch
     override fun onDestroyView() {
         super.onDestroyView()
         _binding = null
+    }
+
+    companion object {
+        const val ARG_IS_PLAYLISTS = "isPlaylists"
     }
 }

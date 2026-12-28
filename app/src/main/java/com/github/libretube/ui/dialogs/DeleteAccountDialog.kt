@@ -50,11 +50,14 @@ class DeleteAccountDialog : DialogFragment() {
 
         return MaterialAlertDialogBuilder(requireContext())
             .setView(binding.root)
-            .setTitle(R.string.deleteAccount)
-            .setPositiveButton(R.string.deleteAccount, null)
+            .setTitle(R.string.settings_delete_title)
+            .setMessage(R.string.settings_delete_message)
+            .setPositiveButton(R.string.settings_delete_account, null)
             .setNegativeButton(R.string.cancel, null)
             .show()
             .apply {
+                getButton(DialogInterface.BUTTON_POSITIVE)
+                    .setTextColor(requireContext().getColor(R.color.destructive_text))
                 getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
                     requireDialog().hide()
 

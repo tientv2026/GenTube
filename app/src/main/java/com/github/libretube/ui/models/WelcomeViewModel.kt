@@ -16,6 +16,7 @@ import com.github.libretube.enums.SyncServerType
 import com.github.libretube.helpers.BackupHelper
 import com.github.libretube.helpers.PreferenceHelper
 import com.github.libretube.repo.UserDataRepositoryHelper
+import com.github.libretube.util.StorageChoice
 import kotlinx.coroutines.launch
 import kotlinx.parcelize.Parcelize
 
@@ -36,6 +37,13 @@ class WelcomeViewModel(
             _uiState.value.syncServerType.name.lowercase()
         )
     }
+
+    /** Card the user is trying on the welcome screen; nothing is stored until "Continue". */
+    var selectedStorage: StorageChoice
+        get() = savedStateHandle[SELECTED_STORAGE] ?: StorageChoice.LOCAL
+        set(value) {
+            savedStateHandle[SELECTED_STORAGE] = value
+        }
 
     fun setLoggedIn(loggedIn: Boolean) {
         savedStateHandle[UI_STATE] = _uiState.value.copy(loggedIn = loggedIn)
@@ -72,6 +80,7 @@ class WelcomeViewModel(
 
     companion object {
         private const val UI_STATE = "ui_state"
+        private const val SELECTED_STORAGE = "selected_storage"
 
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {

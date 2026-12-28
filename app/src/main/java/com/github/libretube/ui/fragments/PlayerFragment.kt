@@ -11,6 +11,7 @@ import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.media.session.PlaybackState
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -34,13 +35,17 @@ import androidx.core.net.toUri
 import androidx.core.os.bundleOf
 import androidx.core.os.postDelayed
 import androidx.core.view.WindowCompat
+import androidx.core.view.doOnLayout
 import androidx.core.view.isGone
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
+import androidx.core.view.updatePadding
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.commit
 import androidx.fragment.app.viewModels
+import androidx.appcompat.widget.TooltipCompat
+import androidx.core.view.ViewCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -48,10 +53,15 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
 import androidx.recyclerview.widget.LinearLayoutManager
+import com.github.libretube.util.StartupTiming
+import com.github.libretube.util.PlayerStartOverride
+import com.github.libretube.util.SavedStateGate
+import com.github.libretube.util.VideoPrefetch
 import com.github.libretube.R
 import com.github.libretube.api.JsonHelper
 import com.github.libretube.api.obj.ChapterSegment
@@ -92,12 +102,13 @@ import com.github.libretube.ui.activities.AbstractPlayerHostActivity
 import com.github.libretube.ui.activities.NoInternetActivity
 import com.github.libretube.ui.adapters.VideoCardsAdapter
 import com.github.libretube.ui.base.BaseActivity
-import com.github.libretube.ui.dialogs.AddToPlaylistDialog
+import com.github.libretube.ui.sheets.SaveToPlaylistSheet
 import com.github.libretube.ui.dialogs.PlayOfflineDialog
 import com.github.libretube.ui.extensions.animateDown
 import com.github.libretube.ui.extensions.getSystemInsets
 import com.github.libretube.ui.extensions.setOnBackPressed
 import com.github.libretube.ui.extensions.setupSubscriptionButton
+import com.github.libretube.ui.extensions.showQueueLabel
 import com.github.libretube.ui.interfaces.CustomPlayerCallback
 import com.github.libretube.ui.interfaces.TimeFrameReceiver
 import com.github.libretube.ui.listeners.SeekbarPreviewListener
@@ -108,13 +119,22 @@ import com.github.libretube.ui.models.PlayerViewModel
 import com.github.libretube.ui.sheets.CommentsSheet
 import com.github.libretube.util.OfflineTimeFrameReceiver
 import com.github.libretube.util.OnlineTimeFrameReceiver
+import com.github.libretube.ui.sheets.PlayingQueueSheet
+import com.github.libretube.ui.activities.MainActivity
+import com.github.libretube.util.PlayerUiRules
 import com.github.libretube.util.PlayingQueue
+import com.github.libretube.util.QueueLabel
 import com.github.libretube.util.TextUtils
 import com.github.libretube.util.TextUtils.toTimeInSeconds
 import com.google.android.material.snackbar.Snackbar
+import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import com.github.libretube.helpers.WatchLaterHelper
+import com.github.libretube.ui.sheets.ScreenshotPreviewSheet
+import com.github.libretube.ui.sheets.ScreenshotSource
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -122,8 +142,14 @@ import kotlin.io.path.exists
 import kotlin.math.absoluteValue
 
 
+private const val UNDO_DURATION_MS = 5500
+
+// I2: the "Lưu" check runs at the latest this long after the video is shown, even if the
+// player never gets ready (offline, error)
+private const val SAVED_STATE_FALLBACK_MS = 3000L
+
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback {
+class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback, ScreenshotSource {
     private var _binding: FragmentPlayerBinding? = null
     val binding get() = _binding!!
 
@@ -225,6 +251,11 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
     private var bufferingTimeoutTask: Runnable? = null
 
     private val playerListener = object : Player.Listener {
+        override fun onVideoSizeChanged(videoSize: VideoSize) {
+            // Part of the #5816 guard (see updateVideoSurfaceSize).
+            updateVideoSurfaceSize(videoSize)
+        }
+
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             PictureInPictureCompat.setPictureInPictureParams(requireActivity(), pipParams)
 
@@ -251,7 +282,8 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
 
         override fun onPlaybackStateChanged(playbackState: Int) {
             // set the playback speed to one if having reached the end of a livestream
-            if (playbackState == Player.STATE_BUFFERING && streams.isLive &&
+            // (streams may not be loaded yet right after the activity was recreated on rotation)
+            if (playbackState == Player.STATE_BUFFERING && ::streams.isInitialized && streams.isLive &&
                 playerController.duration - playerController.currentPosition < 700
             ) {
                 playerController.setPlaybackSpeed(1f)
@@ -290,6 +322,9 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
             } else {
                 bufferingTimeoutTask?.let { handler.removeCallbacks(it) }
             }
+
+            // the "Lưu" check waits until the video has started (it must not slow the start)
+            if (playbackState == Player.STATE_READY) runPendingSavedCheck()
 
             super.onPlaybackStateChanged(playbackState)
         }
@@ -336,8 +371,15 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
             disableController()
             with (playerBackgroundBinding.errorNoticeLayout) {
                 root.isVisible = true
-                error.message?.also {
-                    errorNoticeMessageText.text = it
+                // only YouTube's reasons (already in our words, see VideoErrorReason) are shown as is
+                val specificMessage = error.message?.takeIf {
+                    error.errorCode == CustomPlaybackException.ERROR_CONTENT_NOT_AVAILABLE ||
+                        error.errorCode == CustomPlaybackException.ERROR_RETRYABLE_REASON
+                }
+                if (specificMessage != null) {
+                    errorNoticeMessageText.text = specificMessage
+                } else {
+                    errorNoticeMessageText.setText(R.string.player_error_body)
                 }
                 errorNoticeRetryButton.isVisible =
                     error.errorCode != CustomPlaybackException.ERROR_CONTENT_NOT_AVAILABLE
@@ -354,10 +396,20 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
             when (command.customAction) {
                 AbstractPlayerService.ON_NAVIGATE_VIDEO_ACTION_CALLBACK -> {
                     playerBackgroundBinding.errorNoticeLayout.root.isGone = true
-                    playerBackgroundBinding.errorNoticeLayout.errorNoticeMessageText.text = ""
+                    playerBackgroundBinding.errorNoticeLayout.errorNoticeMessageText
+                        .setText(R.string.player_error_body)
                     toggleVideoInfoVisibility(false)
                     disableController()
                     binding.titleTextView.text = ""
+                    // its Undo targets a segment of the previous video
+                    segmentSkippedSnackbar?.dismiss()
+                    segmentSkippedSnackbar = null
+                }
+
+                AbstractPlayerService.SB_SEGMENT_SKIPPED_ACTION -> {
+                    if (showSegmentSkippedSnackbar(args)) {
+                        return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+                    }
                 }
             }
             return super.onCustomCommand(controller, command, args)
@@ -369,7 +421,28 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
     )
 
-    private var screenshotBitmap: Bitmap? = null
+    // last label shown on the "Danh sách · Tập i/n" / "Tiếp theo · n" button (null = not shown yet)
+    private var shownQueueLabel: QueueLabel? = null
+
+    // "SponsorBlock đã bỏ qua n giây" currently shown, dismissed when the video changes
+    private var segmentSkippedSnackbar: Snackbar? = null
+
+    override var screenshotBitmap: Bitmap? = null
+        private set
+
+    override fun discardScreenshot() {
+        screenshotBitmap = null
+    }
+
+    private var screenshotPositionSeconds = 0f
+
+    // generation of the "Lưu" state check, so a result for a video that is gone is dropped
+    private var saveStateJob: Job? = null
+
+    // once per video and view, after the player is ready (or the fallback delay), see I2
+    private val savedStateGate = SavedStateGate()
+    private val savedStateFallback = Runnable { runPendingSavedCheck() }
+
     private val openScreenshotFile =
         registerForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
             if (uri == null) {
@@ -403,7 +476,15 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        StartupTiming.mark("fragment created")
         super.onCreate(savedInstanceState)
+
+        // Lấy luồng ngay, song song với việc khởi động dịch vụ phát (dịch vụ sẽ dùng lại kết quả).
+        val args = requireArguments()
+        val startData = args.parcelable<PlayerData>(IntentData.playerData)
+        if (startData != null && !startData.isOffline && !args.getBoolean(IntentData.alreadyStarted)) {
+            startData.videoId?.let { VideoPrefetch.streams.prefetch(it) }
+        }
 
         // broadcast receiver for PiP actions
         ContextCompat.registerReceiver(
@@ -415,8 +496,10 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        StartupTiming.mark("view created")
         _binding = FragmentPlayerBinding.bind(view)
         super.onViewCreated(view, savedInstanceState)
+        shownQueueLabel = null
 
         // manually apply additional padding for edge-to-edge compatibility
         activity?.getSystemInsets()?.let { systemBars ->
@@ -461,6 +544,15 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         chaptersViewModel.chaptersLiveData.observe(viewLifecycleOwner) {
             binding.player.setCurrentChapterName()
             playerControlsBinding.exoProgress.setChapters(it.orEmpty())
+            binding.playerChapters.isVisible =
+                PlayerUiRules.showChapters(it.orEmpty().map { c -> c.start })
+            updatePlayerLinks()
+        }
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                PlayingQueue.changes.collect { updateQueueButton() }
+            }
         }
 
         viewModel.segments.observe(viewLifecycleOwner) { segments ->
@@ -545,6 +637,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
     }
 
     private fun attachToPlayerService(playerData: PlayerData, startNewSession: Boolean) {
+        StartupTiming.mark("attach service")
         val (serviceClass, args) = if (isOffline) {
             val isNoInternet = activity is NoInternetActivity
 
@@ -641,6 +734,8 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
                     }
                     playerBackgroundBinding.errorNoticeLayout.errorNoticeMessageText
                         .isVisible = true
+                    playerBackgroundBinding.errorNoticeLayout.errorNoticeTitleText
+                        .isVisible = true
                     playerBackgroundBinding.errorNoticeLayout.errorNoticeRetryButton
                         .isVisible = true
                     commonPlayerViewModel.setSheetExpand(true)
@@ -651,12 +746,14 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
                     baseActivity.clearSearchViewFocus()
                 } else if (currentId == transitionEndId) {
                     commonPlayerViewModel.isMiniPlayerVisible.value = true
+                    saveWatchPositionNow()
                     // disable captions temporarily
                     binding.player.updateCurrentSubtitle(null)
                     disableController()
                     commonPlayerViewModel.setSheetExpand(null)
                     playerBackgroundBinding.sbSkipBtn.isGone = true
                     playerBackgroundBinding.errorNoticeLayout.errorNoticeMessageText.isGone = true
+                    playerBackgroundBinding.errorNoticeLayout.errorNoticeTitleText.isGone = true
                     playerBackgroundBinding.errorNoticeLayout.errorNoticeRetryButton.isGone = true
 
                     baseActivity.setPlayerContainerProgress(1f)
@@ -674,6 +771,22 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
                 }
             }
 
+        // Android 14+ (#5816): without fixing the SurfaceView buffer size, the video layer can stay
+        // stuck at the mini-player size (video drawn small in the top-left corner). Measured on an
+        // API 35 emulator (2026-12-26, tools/verify-fixedsize/REPORT.md): with this guard and
+        // updateVideoSurfaceSize() 0/36 runs failed; with all of them removed 14/36 failed.
+        // Keep it together with updateVideoSurfaceSize(), its callers (onVideoSizeChanged, connectToPlayerView).
+        // Pin the initial buffer before MotionLayout starts resizing the player.
+        // The first frame can arrive before Media3 reports the video dimensions.
+        if (Build.VERSION.SDK_INT >= 34) {
+            val surface = binding.player.videoSurfaceView as? SurfaceView
+            val player = binding.player
+            surface?.doOnLayout {
+                if ((player.player?.videoSize?.width ?: 0) == 0 && it.width > 0 && it.height > 0) {
+                    surface.holder.setFixedSize(it.width, it.height)
+                }
+            }
+        }
         binding.playerMotionLayout.progress = 1F
         binding.playerMotionLayout.transitionToStart()
 
@@ -743,29 +856,72 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
             switchToAudioMode()
         }
 
-        binding.relPlayerPip.isVisible = isPipAvailable()
-
-        binding.relPlayerPip.setOnClickListener {
-            PictureInPictureCompat.enterPictureInPictureMode(requireActivity(), pipParams)
-            isEnteringPiPMode = true
+        // picture-in-picture is the last row of the playback options sheet
+        binding.player.onPictureInPicture = if (isPipAvailable()) {
+            {
+                PictureInPictureCompat.enterPictureInPictureMode(requireActivity(), pipParams)
+                isEnteringPiPMode = true
+            }
+        } else {
+            null
         }
 
+        // long press shows the full name of each action
+        mapOf(
+            binding.relPlayerShare to R.string.player_action_share_full,
+            binding.relPlayerDownload to R.string.player_action_download_full,
+            binding.relPlayerSave to R.string.player_action_save_full,
+            binding.relPlayerBackground to R.string.player_action_listen_full,
+            binding.relPlayerScreenshot to R.string.player_action_capture_full
+        ).forEach { (button, text) -> TooltipCompat.setTooltipText(button, getString(text)) }
+
+        childFragmentManager.setFragmentResultListener(
+            ScreenshotPreviewSheet.SAVE_REQUEST_KEY,
+            viewLifecycleOwner
+        ) { _, _ ->
+            if (!::streams.isInitialized || screenshotBitmap == null) return@setFragmentResultListener
+            openScreenshotFile.launch("${streams.title}-${screenshotPositionSeconds}.png")
+        }
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                WatchLaterHelper.playlistChanges.collect { refreshSavedState() }
+            }
+        }
+
+        // keep page scrolling away from the MotionLayout (it would otherwise treat it as a swipe)
+        binding.playerScrollView.isNestedScrollingEnabled = false
+
+        // v2: related videos are a vertical list in both orientations (spec 4)
         binding.relatedRecView.layoutManager = LinearLayoutManager(
             context,
-            if (resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT) {
-                LinearLayoutManager.HORIZONTAL
-            } else {
-                LinearLayoutManager.VERTICAL
-            },
+            LinearLayoutManager.VERTICAL,
             false
         )
+
+        binding.playerChapters.setOnClickListener {
+            if (::playerController.isInitialized) binding.player.toggleChaptersSheet()
+        }
+        binding.playerQueue.setOnClickListener {
+            binding.player.showQueueSheet()
+        }
+        // "Tìm thêm video" in the empty queue: minimize the player and open the search bar
+        activity?.supportFragmentManager?.setFragmentResultListener(
+            PlayingQueueSheet.FIND_MORE_REQUEST_KEY,
+            viewLifecycleOwner
+        ) { _, _ ->
+            if (commonPlayerViewModel.isFullscreen.value == true) unsetFullscreen()
+            binding.playerMotionLayout.setTransitionDuration(250)
+            binding.playerMotionLayout.transitionToEnd()
+            baseActivity.minimizePlayerContainerLayout()
+            baseActivity.requestOrientationChange()
+            (activity as? MainActivity)?.openSearch()
+        }
 
         binding.relPlayerSave.setOnClickListener {
             if (!::streams.isInitialized) return@setOnClickListener
 
-            AddToPlaylistDialog().apply {
-                arguments = bundleOf(IntentData.videoInfo to streams.toStreamItem(videoId))
-            }.show(childFragmentManager, AddToPlaylistDialog::class.java.name)
+            SaveToPlaylistSheet.open(childFragmentManager, streams.toStreamItem(videoId))
         }
 
         playerControlsBinding.skipPrev.setOnClickListener {
@@ -795,9 +951,11 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
 
             PixelCopy.request(surfaceView, bmp, { _ ->
                 screenshotBitmap = bmp
-                val currentPosition =
-                    playerController.currentPosition.toFloat() / 1000
-                openScreenshotFile.launch("${streams.title}-${currentPosition}.png")
+                screenshotPositionSeconds = playerController.currentPosition.toFloat() / 1000
+                if (isAdded && !childFragmentManager.isStateSaved) {
+                    ScreenshotPreviewSheet.newInstance(playerController.currentPosition / 1000)
+                        .show(childFragmentManager, null)
+                }
             }, handler)
         }
 
@@ -808,6 +966,96 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         }
 
         binding.descriptionLayout.handleLink = this::handleLink
+    }
+
+    /**
+     * Another video is shown: "Lưu" drops the previous video's state at once, and its own check
+     * waits for the player to be ready (at most [SAVED_STATE_FALLBACK_MS]).
+     */
+    private fun showSavedStateFor(id: String) {
+        if (!savedStateGate.onVideoShown(id)) return
+        saveStateJob?.cancel()
+        applySavedState(false)
+        handler.removeCallbacks(savedStateFallback)
+        if (::playerController.isInitialized && playerController.playbackState == Player.STATE_READY) {
+            runPendingSavedCheck()
+        } else {
+            handler.postDelayed(savedStateFallback, SAVED_STATE_FALLBACK_MS)
+        }
+    }
+
+    private fun runPendingSavedCheck() {
+        handler.removeCallbacks(savedStateFallback)
+        if (savedStateGate.onPlayerReady() != null) refreshSavedState()
+    }
+
+    /** "Lưu" shows as saved when the video is in Xem sau or any of the user's playlists. */
+    private fun refreshSavedState() {
+        if (!isAdded || view == null || !::streams.isInitialized) return
+        val id = videoId
+        saveStateJob?.cancel()
+        saveStateJob = viewLifecycleOwner.lifecycleScope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                runCatching { WatchLaterHelper.savedPlaylistIds(id) }.getOrDefault(emptySet())
+            }.isNotEmpty()
+            if (id != videoId || view == null) return@launch
+            applySavedState(saved)
+        }
+    }
+
+    private fun applySavedState(saved: Boolean) {
+        val button = _binding?.relPlayerSave ?: return
+        button.isSelected = saved
+        button.setIconResource(if (saved) R.drawable.ic_bookmark else R.drawable.ic_bookmark_outlined)
+        ViewCompat.setStateDescription(
+            button,
+            if (saved) getString(R.string.player_action_saved_state) else null
+        )
+    }
+
+    private fun updateQueueButton() {
+        val binding = _binding ?: return
+        val label = PlayingQueue.queueLabel()
+        if (label == shownQueueLabel) return
+        shownQueueLabel = label
+        binding.playerQueue.showQueueLabel(label)
+        updatePlayerLinks()
+    }
+
+    /** Hides the Mục lục / Danh sách row when both buttons are gone and closes the gap. */
+    private fun updatePlayerLinks() {
+        val binding = _binding ?: return
+        val anyShown = binding.playerChapters.isVisible || binding.playerQueue.isVisible
+        binding.playerLinks.isVisible = anyShown
+        val top = if (anyShown) 0 else (15 * resources.displayMetrics.density).toInt()
+        binding.descriptionLayout.updatePadding(top = top)
+    }
+
+    /**
+     * Show "SponsorBlock skipped n seconds" with Undo (seek back to the segment start).
+     * @return false if the player UI can't show it right now; the service then shows a toast.
+     */
+    private fun showSegmentSkippedSnackbar(args: Bundle): Boolean {
+        val binding = _binding ?: return false
+        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return false
+        if (commonPlayerViewModel.isMiniPlayerVisible.value == true) return false
+        val activity = activity ?: return false
+        if (PictureInPictureCompat.isInPictureInPictureMode(activity)) return false
+
+        val uuid = args.getString(AbstractPlayerService.SB_SEGMENT_UUID) ?: return false
+        val seconds = args.getInt(AbstractPlayerService.SB_SKIPPED_SECONDS, 1)
+        segmentSkippedSnackbar = Snackbar.make(
+            binding.player,
+            resources.getQuantityString(R.plurals.sponsorblock_skipped_seconds, seconds, seconds),
+            UNDO_DURATION_MS
+        ).setAction(R.string.undo) {
+            if (!::playerController.isInitialized) return@setAction
+            playerController.sendCustomCommand(
+                AbstractPlayerService.runPlayerActionCommand,
+                bundleOf(PlayerCommand.UNDO_SB_SKIP.name to uuid)
+            )
+        }.also { it.show() }
+        return true
     }
 
     private fun updateMaxSheetHeight() {
@@ -1110,6 +1358,15 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         }
     }
 
+    /** Stores the live watch position through the service's usual save (pause/end path). */
+    private fun saveWatchPositionNow() {
+        if (!::playerController.isInitialized) return
+        playerController.sendCustomCommand(
+            AbstractPlayerService.runPlayerActionCommand,
+            bundleOf(PlayerCommand.SAVE_WATCH_POSITION.name to true)
+        )
+    }
+
     /**
      * Manually skip to another video.
      *
@@ -1149,6 +1406,14 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         playerBackgroundBinding.videoTransitionProgress.isVisible = !show
     }
 
+    // Part of the #5816 guard, see the note in the player setup code (doOnLayout + setFixedSize).
+    private fun updateVideoSurfaceSize(size: VideoSize) {
+        if (Build.VERSION.SDK_INT < 34 || size.width <= 0 || size.height <= 0) return
+        // Keep the buffer independent of MotionLayout's intermediate mini-player sizes.
+        val surface = _binding?.player?.videoSurfaceView as? SurfaceView ?: return
+        surface.holder.setFixedSize(size.width, size.height)
+    }
+
     private fun connectToPlayerView(player: Player) {
         // initialize the player view actions
         binding.player.initialize(
@@ -1159,6 +1424,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
             this,
             player
         )
+        updateVideoSurfaceSize(player.videoSize)
     }
 
     @SuppressLint("SetTextI18n")
@@ -1180,6 +1446,8 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
         viewModel.isOrientationChangeInProgress = false
 
         binding.descriptionLayout.setStreams(streams)
+        binding.descriptionLayout.setResumedAt(PlayerStartOverride.resumedAt(videoId))
+        showSavedStateFor(videoId)
 
         toggleVideoInfoVisibility(true)
 
@@ -1259,10 +1527,8 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
             streams.relatedStreams.filter { !it.title.isNullOrBlank() }
         }
 
-        val relatedLayoutManager = binding.relatedRecView.layoutManager as LinearLayoutManager
-        binding.relatedRecView.adapter = VideoCardsAdapter(
-            columnWidthDp = if (relatedLayoutManager.orientation == LinearLayoutManager.HORIZONTAL) 250f else null
-        ).also { adapter ->
+        // related videos are always a vertical list now (spec 4), so cards use the full width
+        binding.relatedRecView.adapter = VideoCardsAdapter().also { adapter ->
             adapter.submitList(relatedStreams)
         }
     }
@@ -1495,6 +1761,9 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
 
     override fun onDestroyView() {
         super.onDestroyView()
+        handler.removeCallbacks(savedStateFallback)
+        savedStateGate.reset()
+        segmentSkippedSnackbar = null
         _binding = null
     }
 

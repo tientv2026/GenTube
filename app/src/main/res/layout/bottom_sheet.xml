@@ -40,7 +40,7 @@
                     android:layout_marginBottom="5dp"
                     android:maxLines="2"
                     android:ellipsize="end"
-                    android:textSize="27sp"
+                    android:textSize="18sp"
                     android:textStyle="bold"
                     tools:text="Very long text that is going across more than two lines in total"/>
 

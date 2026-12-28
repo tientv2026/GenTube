@@ -46,6 +46,9 @@ class ChannelOptionsBottomSheet : BaseBottomSheet() {
             ChannelBottomSheetItem.PlayOnBackground
         )
         if (subscribed) optionsList.add(ChannelBottomSheetItem.AddToGroup)
+        if (subscribed && arguments?.getBoolean(IntentData.showUnsubscribe, false) == true) {
+            optionsList.add(ChannelBottomSheetItem.Unsubscribe)
+        }
 
         setItems(optionsList) { which ->
             when (optionsList[which]) {
@@ -57,6 +60,14 @@ class ChannelOptionsBottomSheet : BaseBottomSheet() {
                             title = channelName,
                             previewImageUrl = channelAvatar
                         )
+                    )
+                }
+
+                ChannelBottomSheetItem.Unsubscribe -> {
+                    // the caller hides the channel and offers Undo before really unsubscribing
+                    parentFragmentManager.setFragmentResult(
+                        UNSUBSCRIBE_REQUEST_KEY,
+                        bundleOf(IntentData.channelId to channelId)
                     )
                 }
 
@@ -110,5 +121,9 @@ class ChannelOptionsBottomSheet : BaseBottomSheet() {
                 }
             }
         }
+    }
+
+    companion object {
+        const val UNSUBSCRIBE_REQUEST_KEY = "channel_options_unsubscribe"
     }
 }

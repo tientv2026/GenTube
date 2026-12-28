@@ -7,14 +7,17 @@ import android.provider.Settings
 import androidx.core.app.ActivityCompat
 import androidx.preference.ListPreference
 import androidx.preference.Preference
+import androidx.preference.SwitchPreferenceCompat
 import com.github.libretube.BuildConfig
 import com.github.libretube.R
 import com.github.libretube.constants.PreferenceKeys
 import com.github.libretube.extensions.toastFromMainThread
 import com.github.libretube.helpers.LocaleHelper
+import com.github.libretube.helpers.NavBarHelper
 import com.github.libretube.helpers.PreferenceHelper
 import com.github.libretube.ui.base.BasePreferenceFragment
 import com.github.libretube.ui.dialogs.RequireRestartDialog
+import com.github.libretube.ui.fragments.TrendsFragment
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.util.Locale
 
@@ -22,6 +25,8 @@ class GeneralSettings : BasePreferenceFragment() {
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         setPreferencesFromResource(R.xml.general_settings, rootKey)
+
+        setupTrendsPrefs()
 
         val language = findPreference<ListPreference>("language")
         if (!LocaleHelper.isPerAppLocaleSettingSupported()) {
@@ -75,6 +80,30 @@ class GeneralSettings : BasePreferenceFragment() {
         val resetSettings = findPreference<Preference>(PreferenceKeys.RESET_SETTINGS)
         resetSettings?.setOnPreferenceClickListener {
             showResetDialog()
+            true
+        }
+    }
+
+    private fun setupTrendsPrefs() {
+        val showTrends = findPreference<SwitchPreferenceCompat>("show_trends_tab")
+        showTrends?.isChecked = NavBarHelper.isTrendsVisible(requireContext())
+        showTrends?.setOnPreferenceChangeListener { _, newValue ->
+            NavBarHelper.setTrendsVisible(requireContext(), newValue as Boolean)
+            // the bottom bar is built when the main activity starts
+            RequireRestartDialog().show(childFragmentManager, RequireRestartDialog::class.java.name)
+            true
+        }
+
+        // same country list and picker as the region row on the Trends screen
+        val region = findPreference<Preference>(PreferenceKeys.REGION)
+        fun updateRegionSummary() {
+            val code = PreferenceHelper.getTrendingRegion(requireContext())
+            region?.summary = LocaleHelper.getAvailableCountries()
+                .firstOrNull { it.code == code }?.name ?: code
+        }
+        updateRegionSummary()
+        region?.setOnPreferenceClickListener {
+            TrendsFragment.showChangeRegionDialog(requireContext()) { updateRegionSummary() }
             true
         }
     }

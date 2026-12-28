@@ -23,7 +23,11 @@ import com.github.libretube.extensions.toID
 import com.github.libretube.obj.PipedImportPlaylist
 import retrofit2.HttpException
 
-class PipedUserDataRepository : UserDataRepository {
+class PipedUserDataRepository(
+    private val authApiOverride: com.github.libretube.api.PipedAuthApi? = null
+) : UserDataRepository {
+    private val authApi get() = authApiOverride ?: RetrofitInstance.pipedAuthApi
+
     override var requiresLogin: Boolean = true
 
     private fun Message.isOk() = this.message == "ok"
@@ -31,12 +35,12 @@ class PipedUserDataRepository : UserDataRepository {
     private val localRepositoryDelegate = LocalUserDataRepository()
 
     override suspend fun register(username: String, password: String): String {
-        return RetrofitInstance.pipedAuthApi.register(Login(username, password)).token!!
+        return authApi.register(Login(username, password)).token!!
     }
 
     override suspend fun login(username: String, password: String): String {
         val token = try {
-            RetrofitInstance.pipedAuthApi.login(Login(username, password))
+            authApi.login(Login(username, password))
         } catch (e: HttpException) {
             // properly forward the error message
             val errorMessage = e.response()?.errorBody()?.string()?.runCatching {

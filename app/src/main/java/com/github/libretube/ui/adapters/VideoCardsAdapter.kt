@@ -1,6 +1,7 @@
 package com.github.libretube.ui.adapters
 
 import android.annotation.SuppressLint
+import android.graphics.Typeface
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.core.os.bundleOf
@@ -89,13 +90,11 @@ class VideoCardsAdapter(private val columnWidthDp: Float? = null) :
                 video.uploaderName
             )
 
-            video.duration?.let {
-                thumbnailDuration.setFormattedDuration(
-                    it,
-                    video.isShort,
-                    video.uploaded
-                )
-            }
+            thumbnailDuration.setFormattedDuration(
+                video.duration ?: -1L,
+                video.isShort,
+                video.uploaded
+            )
             ImageHelper.loadImage(video.thumbnail, thumbnail)
 
             if (video.uploaderAvatar != null) {
@@ -106,6 +105,28 @@ class VideoCardsAdapter(private val columnWidthDp: Float? = null) :
                 }
             } else {
                 channelImageContainer.isGone = true
+                textViewChannel.setOnClickListener {
+                    NavigationHelper.navigateChannel(root.context, video.uploaderUrl)
+                }
+            }
+            if (columnWidthDp != null) {
+                // "Video ngang" (spec): like the small video — 14 sp title, 11 dp corners, no avatar
+                channelImageContainer.isGone = true
+                textViewTitle.textSize = 14f
+                textViewTitle.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                textViewChannel.textSize = 12f
+                thumbnailDuration.textSize = 11f
+                thumbnailcard.radius = 11f.dpToPx().toFloat()
+                // 6 dp each side → 12 dp between neighbouring cards
+                val side = 6f.dpToPx()
+                thumbnailcard.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                    marginStart = side
+                    marginEnd = side
+                }
+                textViewTitle.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                    marginStart = side
+                    marginEnd = side
+                }
                 textViewChannel.setOnClickListener {
                     NavigationHelper.navigateChannel(root.context, video.uploaderUrl)
                 }

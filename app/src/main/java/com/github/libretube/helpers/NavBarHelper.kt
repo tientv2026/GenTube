@@ -13,11 +13,21 @@ import androidx.core.view.size
 import com.github.libretube.R
 import com.github.libretube.constants.PreferenceKeys
 import com.github.libretube.ui.dialogs.NavBarItem
+import com.github.libretube.util.isItemVisible
+import com.github.libretube.util.withItemVisible
 import com.google.android.material.bottomnavigation.BottomNavigationView
 
 object NavBarHelper {
 
     private const val SEPARATOR = ","
+
+    private val DEFAULT_ORDER = listOf(
+        R.id.homeFragment,
+        R.id.subscriptionsFragment,
+        R.id.trendsFragment,
+        R.id.libraryFragment,
+        R.id.downloadsFragment
+    )
 
     fun hasTabs(): Boolean {
         val prefsItems = getNavBarPrefs()
@@ -34,7 +44,7 @@ object NavBarHelper {
             getNavBarPrefs()
         } catch (e: Exception) {
             Log.e("fail to parse nav items", e.toString())
-            return getDefaultNavBarItems(context).map { it.itemId to it.isVisible }
+            return getDefaultOrderedNavBarItems(context)
         }
         val p = PopupMenu(context, null)
         MenuInflater(context).inflate(R.menu.bottom_menu, p.menu)
@@ -46,13 +56,35 @@ object NavBarHelper {
                 menuItemId to isVisible
             }
         }
-        return getDefaultNavBarItems(context).map { it.itemId to it.isVisible }
+        return getDefaultOrderedNavBarItems(context)
+    }
+
+    /**
+     * Default display order (v2): Home, Subscriptions, Trends (if enabled), Library, Downloads.
+     * The menu XML order is kept as is because saved NAVBAR_ITEMS and START_FRAGMENT store indices
+     * into it; only users without a customised order get this one.
+     */
+    private fun getDefaultOrderedNavBarItems(context: Context): List<Pair<Int, Boolean>> {
+        val byId = getDefaultNavBarItems(context).associate { it.itemId to it.isVisible }
+        return DEFAULT_ORDER.filter { it in byId }.map { it to byId.getValue(it) }
     }
 
     private fun getDefaultNavBarItems(context: Context): List<MenuItem> {
         val p = PopupMenu(context, null)
         MenuInflater(context).inflate(R.menu.bottom_menu, p.menu)
         return p.menu.iterator().asSequence().toList()
+    }
+
+    fun isTrendsVisible(context: Context): Boolean =
+        isItemVisible(getNavBarItemPreference(context), R.id.trendsFragment)
+
+    /** Shows or hides the Trends tab, keeping the user's order of the other items. */
+    fun setTrendsVisible(context: Context, visible: Boolean) {
+        val items = withItemVisible(getNavBarItemPreference(context), R.id.trendsFragment, visible)
+        setNavBarItemsPreference(
+            context,
+            items.map { (id, isVisible) -> NavBarItem(id, null, isVisible) }
+        )
     }
 
     fun setNavBarItemsPreference(context: Context, items: List<NavBarItem>) {

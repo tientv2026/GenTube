@@ -8,7 +8,7 @@ import android.widget.LinearLayout
 import com.github.libretube.BuildConfig
 import com.github.libretube.databinding.AppIconHeaderBinding
 import com.github.libretube.helpers.ClipboardHelper
-import com.github.libretube.ui.activities.AboutActivity.Companion.GITHUB_URL
+import com.github.libretube.constants.AppLinks.GITHUB_URL
 
 class AppIconHeader(context: Context, attributeSet: AttributeSet? = null) :
     LinearLayout(context, attributeSet) {

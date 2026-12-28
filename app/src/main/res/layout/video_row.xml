@@ -111,6 +111,26 @@
         app:layout_constraintStart_toEndOf="@id/thumbnail_card"
         app:layout_constraintTop_toTopOf="parent" />
 
+    <!-- "Đang xem · m:ss" on the playlist page, only for the episode to continue -->
+    <TextView
+        android:id="@+id/watching_label"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:layout_marginTop="4dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textAlignment="viewStart"
+        android:textColor="@color/gentube_text_red"
+        android:textSize="12sp"
+        android:textStyle="bold"
+        android:visibility="gone"
+        app:layout_constraintEnd_toEndOf="@id/download_badge"
+        app:layout_constraintStart_toEndOf="@id/thumbnail_card"
+        app:layout_constraintTop_toBottomOf="@id/video_title"
+        tools:text="@string/playlist_watching"
+        tools:visibility="visible" />
+
     <LinearLayout
         android:id="@+id/video_info_container"
         android:layout_width="0dp"
@@ -119,7 +139,7 @@
         android:layout_marginTop="4dp"
         app:layout_constraintEnd_toEndOf="@id/download_badge"
         app:layout_constraintStart_toEndOf="@id/thumbnail_card"
-        app:layout_constraintTop_toBottomOf="@id/video_title">
+        app:layout_constraintTop_toBottomOf="@id/watching_label">
 
         <TextView
             android:id="@+id/video_info"

@@ -58,14 +58,14 @@
     <color name="blue_md_theme_dark_inverseSurface">#E3E2E6</color>
     <color name="blue_md_theme_dark_inversePrimary">#0058CB</color>
 
-    <color name="red_md_theme_light_primary">#9F4034</color>
+    <color name="red_md_theme_light_primary">#C90029</color>
     <color name="red_md_theme_light_onPrimary">#FFFFFF</color>
-    <color name="red_md_theme_light_primaryContainer">#FFDAD5</color>
-    <color name="red_md_theme_light_onPrimaryContainer">#410000</color>
-    <color name="red_md_theme_light_secondary">#775652</color>
+    <color name="red_md_theme_light_primaryContainer">#FFE1E7</color>
+    <color name="red_md_theme_light_onPrimaryContainer">#80001A</color>
+    <color name="red_md_theme_light_secondary">#B00025</color>
     <color name="red_md_theme_light_onSecondary">#FFFFFF</color>
-    <color name="red_md_theme_light_secondaryContainer">#FFDAD5</color>
-    <color name="red_md_theme_light_onSecondaryContainer">#2C1512</color>
+    <color name="red_md_theme_light_secondaryContainer">#FFE8ED</color>
+    <color name="red_md_theme_light_onSecondaryContainer">#C90029</color>
     <color name="red_md_theme_light_tertiary">#705C2E</color>
     <color name="red_md_theme_light_onTertiary">#FFFFFF</color>
     <color name="red_md_theme_light_tertiaryContainer">#FCDFA6</color>
@@ -74,24 +74,24 @@
     <color name="red_md_theme_light_errorContainer">#FFDAD6</color>
     <color name="red_md_theme_light_onError">#FFFFFF</color>
     <color name="red_md_theme_light_onErrorContainer">#410002</color>
-    <color name="red_md_theme_light_background">#FFFBFF</color>
-    <color name="red_md_theme_light_onBackground">#201A19</color>
-    <color name="red_md_theme_light_surface">#FFFBFF</color>
-    <color name="red_md_theme_light_onSurface">#201A19</color>
-    <color name="red_md_theme_light_surfaceVariant">#F5DDDA</color>
-    <color name="red_md_theme_light_onSurfaceVariant">#534341</color>
-    <color name="red_md_theme_light_outline">#857370</color>
+    <color name="red_md_theme_light_background">#FFFFFF</color>
+    <color name="red_md_theme_light_onBackground">#0B0B0E</color>
+    <color name="red_md_theme_light_surface">#FFFFFF</color>
+    <color name="red_md_theme_light_onSurface">#0B0B0E</color>
+    <color name="red_md_theme_light_surfaceVariant">#F3F3F4</color>
+    <color name="red_md_theme_light_onSurfaceVariant">#606065</color>
+    <color name="red_md_theme_light_outline">#8A8A90</color>
     <color name="red_md_theme_light_inverseOnSurface">#FBEEEC</color>
     <color name="red_md_theme_light_inverseSurface">#362F2E</color>
-    <color name="red_md_theme_light_inversePrimary">#FFB4A9</color>
-    <color name="red_md_theme_dark_primary">#FFB4A9</color>
-    <color name="red_md_theme_dark_onPrimary">#61120C</color>
-    <color name="red_md_theme_dark_primaryContainer">#7F291F</color>
-    <color name="red_md_theme_dark_onPrimaryContainer">#FFDAD5</color>
-    <color name="red_md_theme_dark_secondary">#E7BDB6</color>
+    <color name="red_md_theme_light_inversePrimary">#FF687F</color>
+    <color name="red_md_theme_dark_primary">#FF687F</color>
+    <color name="red_md_theme_dark_onPrimary">#42000B</color>
+    <color name="red_md_theme_dark_primaryContainer">#690019</color>
+    <color name="red_md_theme_dark_onPrimaryContainer">#FFE1E7</color>
+    <color name="red_md_theme_dark_secondary">#FF94A8</color>
     <color name="red_md_theme_dark_onSecondary">#442925</color>
-    <color name="red_md_theme_dark_secondaryContainer">#5D3F3B</color>
-    <color name="red_md_theme_dark_onSecondaryContainer">#FFDAD5</color>
+    <color name="red_md_theme_dark_secondaryContainer">#42131F</color>
+    <color name="red_md_theme_dark_onSecondaryContainer">#FF687F</color>
     <color name="red_md_theme_dark_tertiary">#DEC38C</color>
     <color name="red_md_theme_dark_onTertiary">#3E2E04</color>
     <color name="red_md_theme_dark_tertiaryContainer">#574419</color>
@@ -100,16 +100,27 @@
     <color name="red_md_theme_dark_errorContainer">#93000A</color>
     <color name="red_md_theme_dark_onError">#690005</color>
     <color name="red_md_theme_dark_onErrorContainer">#FFDAD6</color>
-    <color name="red_md_theme_dark_background">#201A19</color>
-    <color name="red_md_theme_dark_onBackground">#EDE0DE</color>
-    <color name="red_md_theme_dark_surface">#201A19</color>
-    <color name="red_md_theme_dark_onSurface">#EDE0DE</color>
-    <color name="red_md_theme_dark_surfaceVariant">#534341</color>
-    <color name="red_md_theme_dark_onSurfaceVariant">#D8C2BE</color>
-    <color name="red_md_theme_dark_outline">#A08C89</color>
+    <color name="red_md_theme_dark_background">#0B0B0E</color>
+    <color name="red_md_theme_dark_onBackground">#FAFAFA</color>
+    <color name="red_md_theme_dark_surface">#0B0B0E</color>
+    <color name="red_md_theme_dark_onSurface">#FAFAFA</color>
+    <color name="red_md_theme_dark_surfaceVariant">#202023</color>
+    <color name="red_md_theme_dark_onSurfaceVariant">#B6B6BB</color>
+    <color name="red_md_theme_dark_outline">#8A8A90</color>
     <color name="red_md_theme_dark_inverseOnSurface">#201A19</color>
     <color name="red_md_theme_dark_inverseSurface">#EDE0DE</color>
-    <color name="red_md_theme_dark_inversePrimary">#9F4034</color>
+    <color name="red_md_theme_dark_inversePrimary">#C90029</color>
+    <!-- GenTube v2: bề mặt trung tính (thiet-ke.md, Màu và chữ dùng chung) -->
+    <color name="red_md_theme_light_outlineVariant">#E7E7E9</color>
+    <color name="red_md_theme_light_surfaceContainerLow">#FFFFFF</color>
+    <color name="red_md_theme_light_surfaceContainer">#FFFFFF</color>
+    <color name="red_md_theme_light_surfaceContainerHigh">#F3F3F4</color>
+    <color name="red_md_theme_light_surfaceContainerHighest">#F3F3F4</color>
+    <color name="red_md_theme_dark_outlineVariant">#303033</color>
+    <color name="red_md_theme_dark_surfaceContainerLow">#0B0B0E</color>
+    <color name="red_md_theme_dark_surfaceContainer">#0B0B0E</color>
+    <color name="red_md_theme_dark_surfaceContainerHigh">#202023</color>
+    <color name="red_md_theme_dark_surfaceContainerHighest">#202023</color>
 
     <color name="yellow_md_theme_light_primary">#745B00</color>
     <color name="yellow_md_theme_light_onPrimary">#FFFFFF</color>
@@ -403,4 +414,14 @@
     <color name="violet_theme_dark_inverseSurface">#EFDBFF</color>
     <color name="violet_theme_dark_inversePrimary">#714AAA</color>
 
+    <color name="loading_dots">#4D5962</color>
+    <color name="skeleton_fill">#F3F3F4</color>
+    <color name="empty_secondary_text">#C90029</color>
+    <!-- text of destructive actions (delete account); resolves to the night variant automatically -->
+    <color name="destructive_text">@color/empty_secondary_text</color>
+    <!-- role colors (round 3) -->
+    <color name="gentube_secondary_bg">#F3F3F4</color>
+    <color name="gentube_selected_bg">#FFE8ED</color>
+    <color name="gentube_divider">#E7E7E9</color>
+    <color name="gentube_text_red">@color/empty_secondary_text</color>
 </resources>

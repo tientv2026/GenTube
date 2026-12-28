@@ -60,13 +60,32 @@ class TrendsFragment : Fragment(R.layout.fragment_trends) {
         binding.tabLayout.selectTab(initialTab)
         binding.pager.setCurrentItem(initialTabIndex, false)
 
+        updateRegionRow()
         binding.trendingRegion.setOnClickListener {
             showChangeRegionDialog(requireContext()) {
+                updateRegionRow()
                 adapter.getFragmentAt(binding.pager.currentItem)?.also {
                     it.refreshTrending()
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // the region can also change in the settings
+        _binding?.let { updateRegionRow() }
+    }
+
+    override fun onDestroyView() {
+        super.onDestroyView()
+        _binding = null
+    }
+
+    private fun updateRegionRow() {
+        val code = PreferenceHelper.getTrendingRegion(requireContext())
+        val name = LocaleHelper.getAvailableCountries().firstOrNull { it.code == code }?.name ?: code
+        binding.trendingRegion.text = getString(R.string.trends_region_row, name)
     }
 
     companion object {
@@ -76,7 +95,7 @@ class TrendsFragment : Fragment(R.layout.fragment_trends) {
             val countries = LocaleHelper.getAvailableCountries()
             var selected = countries.indexOfFirst { it.code == currentRegionPref }
             MaterialAlertDialogBuilder(context)
-                .setTitle(R.string.region)
+                .setTitle(R.string.trends_region_title)
                 .setSingleChoiceItems(
                     countries.map { it.name }.toTypedArray(),
                     selected
@@ -202,8 +221,10 @@ class TrendsContentFragment : DynamicLayoutManagerFragment(R.layout.fragment_tre
     }
 
     private fun toggleLoadingIndicator(show: Boolean) {
-        binding.recview.alpha = if (show) 0.3f else 1.0f
-        binding.progressBar.isGone = !show
+        // first load: skeleton rows; later refreshes keep the list (dimmed) on screen
+        val firstLoad = show && (binding.recview.adapter?.itemCount ?: 0) == 0
+        binding.skeleton.root.isGone = !firstLoad
+        binding.recview.alpha = if (show && !firstLoad) 0.3f else 1.0f
         if (!show) binding.homeRefresh.isRefreshing = false
     }
 

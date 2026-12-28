@@ -2,18 +2,21 @@ package com.github.libretube.ui.adapters
 
 import android.annotation.SuppressLint
 import android.graphics.Color
-import android.text.format.DateUtils
 import android.view.LayoutInflater
 import android.view.ViewGroup
+import androidx.core.view.isInvisible
 import androidx.recyclerview.widget.RecyclerView
+import com.github.libretube.R
 import com.github.libretube.databinding.QueueRowBinding
 import com.github.libretube.extensions.toID
 import com.github.libretube.helpers.ImageHelper
 import com.github.libretube.helpers.ThemeHelper
 import com.github.libretube.ui.viewholders.PlayingQueueViewHolder
+import com.github.libretube.util.DurationLabel
 import com.github.libretube.util.PlayingQueue
 
 class PlayingQueueAdapter(
+    private val onRemove: (position: Int) -> Unit = {},
     private val onQueueItemSelected: (String) -> Unit
 ) : RecyclerView.Adapter<PlayingQueueViewHolder>() {
 
@@ -35,10 +38,25 @@ class PlayingQueueAdapter(
             ImageHelper.loadImage(streamItem.thumbnail, thumbnail)
             title.text = streamItem.title
             videoInfo.text = streamItem.uploaderName + "  •  " +
-                DateUtils.formatElapsedTime(streamItem.duration ?: 0)
+                DurationLabel.badge(
+                    duration = streamItem.duration,
+                    isShort = streamItem.isShort,
+                    isUpcoming = streamItem.isUpcoming,
+                    liveLabel = root.context.getString(R.string.live_badge),
+                    upcomingLabel = root.context.getString(R.string.upcoming),
+                    shortsLabel = root.context.getString(R.string.yt_shorts)
+                )
 
             val currentIndex = PlayingQueue.currentIndex()
             root.isSelected = currentIndex == position
+
+            // the playing video can't be removed from the queue
+            remove.isInvisible = currentIndex == position
+            remove.setOnClickListener {
+                val adapterPosition = holder.bindingAdapterPosition
+                if (adapterPosition == RecyclerView.NO_POSITION) return@setOnClickListener
+                onRemove(adapterPosition)
+            }
 
             root.setOnClickListener {
                 val newVideoId = streamItem.url?.toID() ?: return@setOnClickListener

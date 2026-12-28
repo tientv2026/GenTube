@@ -31,6 +31,7 @@ import com.github.libretube.ui.dialogs.ShareDialog.Companion.YOUTUBE_FRONTEND_UR
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import org.schabi.newpipe.extractor.InfoItem
 import org.schabi.newpipe.extractor.Page
@@ -292,7 +293,12 @@ class NewPipeMediaServiceRepository : MediaServiceRepository {
                 RetrofitInstance.externalApi.getVotes(videoId).dislikes
             }.getOrElse { -1 } else -1
         }
-        val (resp, dislikes) = Pair(respAsync.await(), dislikesAsync.await())
+        val resp = respAsync.await()
+        // Optional vote counts must not hold up playback when the external service is slow.
+        val dislikes = withTimeoutOrNull(300L) { dislikesAsync.await() } ?: run {
+            dislikesAsync.cancel()
+            -1L
+        }
 
         Streams(
             title = resp.name,

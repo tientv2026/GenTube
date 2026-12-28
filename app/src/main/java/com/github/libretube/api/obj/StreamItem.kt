@@ -62,7 +62,7 @@ data class StreamItem(
         isShort = isShort
     )
     
-    fun toWatchHistoryItem(videoId: String) = WatchHistoryItem(
+    fun toWatchHistoryItem(videoId: String, watchedAt: Long = 0) = WatchHistoryItem(
         videoId = videoId,
         title = title,
         uploadDate = uploaded.toLocalDate(),
@@ -70,7 +70,8 @@ data class StreamItem(
         uploaderUrl = uploaderUrl?.toID(),
         uploaderAvatar = uploaderAvatar?.let { ProxyHelper.unwrapUrl(it) },
         thumbnailUrl = thumbnail?.let { ProxyHelper.unwrapUrl(it) },
-        duration = duration
+        duration = duration,
+        watchedAt = watchedAt
     )
 
     fun toWatchHistoryEntry(positionMillis: Long?) = WatchHistoryEntry(

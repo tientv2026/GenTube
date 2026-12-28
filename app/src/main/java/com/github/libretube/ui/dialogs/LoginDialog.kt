@@ -18,6 +18,7 @@ import com.github.libretube.constants.IntentData
 import com.github.libretube.databinding.DialogLoginBinding
 import com.github.libretube.extensions.toastFromMainDispatcher
 import com.github.libretube.helpers.PreferenceHelper
+import com.github.libretube.sync.SyncEngine
 import com.github.libretube.repo.UserDataRepositoryHelper
 import com.github.libretube.ui.preferences.DataManagementSettings.Companion.INSTANCE_DIALOG_REQUEST_KEY
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -97,8 +98,10 @@ class LoginDialog : DialogFragment() {
                 if (createNewAccount) R.string.registered else R.string.loggedIn
             )
 
-            PreferenceHelper.setToken(token)
+            // tên trước token: lúc token xuất hiện, owner của phiên đã đúng tài khoản mới
             PreferenceHelper.setUsername(username)
+            PreferenceHelper.setToken(token)
+            SyncEngine.onLoggedIn()
 
             withContext(Dispatchers.Main) {
                 setFragmentResult(

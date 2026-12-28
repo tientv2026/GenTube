@@ -12,6 +12,7 @@ import androidx.core.text.parseAsHtml
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import androidx.core.view.setPadding
+import androidx.appcompat.widget.TooltipCompat
 import androidx.core.view.updatePadding
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
@@ -27,16 +28,22 @@ import com.github.libretube.api.obj.StreamItem
 import com.github.libretube.constants.IntentData
 import com.github.libretube.constants.PreferenceKeys
 import com.github.libretube.databinding.FragmentPlaylistBinding
+import com.github.libretube.db.DatabaseHelper
+import com.github.libretube.db.DatabaseHolder.Database
 import com.github.libretube.enums.PlaylistType
 import com.github.libretube.enums.menuoption.PlayListSortModeBottomSheetItem
 import com.github.libretube.extensions.TAG
 import com.github.libretube.extensions.ceilHalf
 import com.github.libretube.extensions.dpToPx
-import com.github.libretube.extensions.setOnDismissListener
 import com.github.libretube.extensions.toID
 import com.github.libretube.extensions.toastFromMainDispatcher
 import com.github.libretube.helpers.ImageHelper
+import com.github.libretube.ui.activities.AbstractPlayerHostActivity
+import com.github.libretube.ui.activities.MainActivity
+import com.github.libretube.util.isWatchLaterName
+import com.github.libretube.helpers.WatchLaterHelper
 import com.github.libretube.helpers.NavigationHelper
+import com.github.libretube.helpers.PlayerHelper
 import com.github.libretube.helpers.PreferenceHelper
 import com.github.libretube.parcelable.PlayerData
 import com.github.libretube.repo.UserDataRepositoryHelper
@@ -49,10 +56,23 @@ import com.github.libretube.ui.models.CommonPlayerViewModel
 import com.github.libretube.ui.models.PlaylistViewModel
 import com.github.libretube.ui.sheets.BaseBottomSheet
 import com.github.libretube.ui.sheets.PlaylistOptionsBottomSheet
+import com.github.libretube.util.LastPlayed
+import com.github.libretube.util.PageBudget
+import com.github.libretube.util.PlayerStartOverride
 import com.github.libretube.util.PlayingQueue
+import com.github.libretube.util.PlaylistSource
+import com.github.libretube.util.ResumePoint
 import com.github.libretube.util.TextUtils
+import com.github.libretube.util.WATCH_LATER_NAME
+import com.github.libretube.util.WATCH_LATER_PENDING_ID
+import com.github.libretube.util.WatchPositionSaves
+import com.github.libretube.util.clockLabel
+import com.github.libretube.util.needsNextPage
+import com.github.libretube.util.resumePoint
 import com.google.android.material.snackbar.Snackbar
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -64,7 +84,10 @@ class PlaylistFragment : DynamicLayoutManagerFragment(R.layout.fragment_playlist
     // general playlist information
     private lateinit var playlistId: String
     private var playlistName: String? = null
+    private var playlistThumbnail: String? = null
+    private val source get() = PlaylistSource(playlistId, playlistType, playlistName, playlistThumbnail, playlistTotal)
     private var playlistType = PlaylistType.PUBLIC
+    private var playlistTotal: Int? = null
 
     // runtime variables
     private var playlistFeed = mutableListOf<StreamItem>()
@@ -72,6 +95,13 @@ class PlaylistFragment : DynamicLayoutManagerFragment(R.layout.fragment_playlist
     private var nextPage: String? = null
     private var isLoading = true
     private var isBookmarked = false
+
+    // "Xem tiếp": only computed once the first page is shown in the current view
+    private var loaded = false
+    private var resume: ResumePoint? = null
+    private var resumeJob: Job? = null
+    private var lastMiniPlayerVisible: Boolean? = null
+    private val resumePages = PageBudget(MAX_RESUME_PAGES)
 
     // view models
     private val commonPlayerViewModel: CommonPlayerViewModel by activityViewModels()
@@ -110,8 +140,13 @@ class PlaylistFragment : DynamicLayoutManagerFragment(R.layout.fragment_playlist
             }
         }
 
+        lastMiniPlayerVisible = null
         commonPlayerViewModel.isMiniPlayerVisible.observe(viewLifecycleOwner) {
             binding.playlistRecView.updatePadding(bottom = if (it) 64f.dpToPx() else 0)
+            // shrinking or closing the player does not pause/resume this fragment, so the
+            // watched position has to be read again here (more may have been watched)
+            if (lastMiniPlayerVisible != null && lastMiniPlayerVisible != it) refreshResume()
+            lastMiniPlayerVisible = it
         }
 
         // manually restore the recyclerview state due to https://github.com/material-components/material-components-android/issues/3473
@@ -123,25 +158,234 @@ class PlaylistFragment : DynamicLayoutManagerFragment(R.layout.fragment_playlist
         })
 
         fetchPlaylist()
+
+        // a watch position was stored (pause, end, player shrunk): the isMiniPlayerVisible
+        // recompute above may have read before the write finished, so read again now
+        viewLifecycleOwner.lifecycleScope.launch {
+            WatchPositionSaves.saved.collect { videoId ->
+                if (playlistFeed.any { it.url?.toID() == videoId }) refreshResume()
+            }
+        }
+
+        // videos added or removed through "Lưu vào playlist" while this screen is open
+        viewLifecycleOwner.lifecycleScope.launch {
+            WatchLaterHelper.playlistChanges.collect { changedId ->
+                // while Xem sau does not exist, the first save creates it: look it up again
+                if (changedId == playlistId || playlistId == WATCH_LATER_PENDING_ID) refreshVideos()
+            }
+        }
+    }
+
+    private fun isWatchLater(name: String?) =
+        playlistType != PlaylistType.PUBLIC && isWatchLaterName(name)
+
+    /** Xem sau is a plain list under the toolbar: no cover, no name row. */
+    private fun showWatchLaterHeader(name: String?) {
+        val watchLater = isWatchLater(name)
+        if (watchLater) (activity as? MainActivity)?.setSubScreenTitle(getString(R.string.watch_later))
+        binding.thumbnailContainer.isGone = watchLater
+        binding.playlistName.isGone = watchLater
+    }
+
+    private fun showEmptyState(name: String?) {
+        val binding = _binding ?: return
+        val watchLater = isWatchLater(name)
+        binding.nothingHere.isVisible = playlistFeed.isEmpty()
+        binding.nothingHereText.setText(
+            if (watchLater) R.string.watch_later_empty else R.string.playlist_empty
+        )
+        binding.nothingHereAction.setText(
+            if (watchLater) R.string.watch_later_empty_action else R.string.playlist_empty_action
+        )
+        binding.nothingHereAction.setOnClickListener {
+            (activity as? MainActivity)?.openSearch()
+        }
+    }
+
+    /** Reloads the videos only, keeping sort order, search and scroll position. */
+    private fun refreshVideos() {
+        lifecycleScope.launch {
+            val response = runCatching {
+                withContext(Dispatchers.IO) { loadPlaylist() }
+            }.getOrElse {
+                Log.e(TAG(), it.toString())
+                return@launch
+            }
+            val binding = _binding ?: return@launch
+            playlistAdapter?.playlistId = playlistId
+            binding.optionsMenu.isVisible = playlistId != WATCH_LATER_PENDING_ID
+            playlistFeed = response.relatedStreams.toMutableList()
+            // the menu reads these: after the first save to Xem sau they belong to the new playlist
+            playlistName = response.name
+            playlistThumbnail = response.thumbnailUrl
+            resumePages.reset()
+            playlistTotal = response.videos.takeIf { it > 0 } ?: playlistFeed.size
+            binding.playlistInfo.text = getChannelAndVideoString(response, playlistFeed.size)
+            setPlaylistThumbnail(playlistFeed.firstOrNull()?.thumbnail)
+            showPlaylistVideos()
+            showEmptyState(response.name)
+            updateActions()
+            refreshResume()
+        }
+    }
+
+    /** Play all, and for private playlists Shuffle and Sort, only make sense with videos. */
+    private fun updateActions() {
+        val binding = _binding ?: return
+        val hasVideos = playlistFeed.isNotEmpty()
+        binding.playAll.isVisible = hasVideos && resume == null
+        if (playlistType != PlaylistType.PUBLIC) {
+            binding.bookmark.isVisible = hasVideos
+            binding.sortBTN.isVisible = hasVideos
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (loaded) refreshResume()
     }
 
     override fun onDestroyView() {
         super.onDestroyView()
+        resumeJob?.cancel()
+        resumeJob = null
+        resume = null
+        resumePages.reset()
+        loaded = false
         _binding = null
     }
 
+    /** Bookmarking only exists for public playlists; private ones use this button to shuffle. */
     private fun updateBookmarkRes() {
+        val binding = _binding ?: return
+        if (playlistType != PlaylistType.PUBLIC) return
         binding.bookmark.setIconResource(
             if (isBookmarked) R.drawable.ic_bookmark else R.drawable.ic_bookmark_outlined
         )
+        val label = getString(if (isBookmarked) R.string.unbookmark else R.string.bookmark)
+        binding.bookmark.contentDescription = label
+        TooltipCompat.setTooltipText(binding.bookmark, label)
+    }
+
+    /** Recomputes "Xem tiếp", dropping a computation that is still running. */
+    private fun refreshResume() {
+        if (!loaded || _binding == null) return
+        resumeJob?.cancel()
+        resumeJob = viewLifecycleOwner.lifecycleScope.launch {
+            val point = try {
+                loadResume()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG(), "Could not compute the episode to continue", e)
+                null
+            }
+            showPlayActions(point)
+        }
+    }
+
+    /** Rulings R1–R3: the episode to continue, looked up by id in the original order. */
+    private suspend fun loadResume(): ResumePoint? {
+        if (!PlayerHelper.watchPositionsAny || !PlayerHelper.watchHistoryEnabled) return null
+        val last = withContext(Dispatchers.IO) {
+            Database.playlistHistoryDao()
+                .find(UserDataRepositoryHelper.playlistHistoryOwner, playlistId, playlistType)
+        } ?: return null
+
+        fun findStream() = playlistFeed.firstOrNull { it.url?.toID() == last.videoId }
+        while (findStream() == null && playlistType == PlaylistType.PUBLIC &&
+            nextPage != null && resumePages.canLoad
+        ) {
+            if (!fetchNextPageAwait(quiet = true)) break
+            resumePages.spend()
+        }
+        val stream = findStream() ?: return null
+
+        val position = withContext(Dispatchers.IO) { DatabaseHelper.getWatchPosition(last.videoId) }
+        val finished = position != null && DatabaseHelper.isVideoWatched(position, stream.duration)
+        val index = playlistFeed.indexOf(stream)
+        if (playlistType == PlaylistType.PUBLIC && resumePages.canLoad &&
+            needsNextPage(index, playlistFeed.size, finished, nextPage != null)
+        ) {
+            if (fetchNextPageAwait(quiet = true)) resumePages.spend()
+        }
+        return resumePoint(
+            playlistFeed.map { it.url?.toID().orEmpty() },
+            LastPlayed(last.videoId, position, finished)
+        )
+    }
+
+    private fun showPlayActions(point: ResumePoint?) {
+        val binding = _binding ?: return
+        resume = point
+        binding.resumePlay.isVisible = point != null
+        binding.playFromStart.isVisible = point != null
+        binding.playAll.isVisible = point == null && playlistFeed.isNotEmpty()
+        if (point != null) {
+            val episode = point.index + 1
+            binding.resumePlay.text = getString(R.string.playlist_resume, episode)
+            binding.resumePlay.contentDescription = getString(
+                R.string.playlist_resume_cd, episode, clockLabel(point.positionMs / 1000)
+            )
+        }
+        playlistAdapter?.resume = point
+    }
+
+    /** Queue in the original order, start the episode at the saved second (R2, R6). */
+    private fun playResume() {
+        val point = resume ?: return
+        // the feed may have changed since the point was computed: never open another video
+        val stream = playlistFeed.getOrNull(point.index)
+            ?.takeIf { it.url?.toID() == point.videoId } ?: return
+        if (expandIfAlreadyPlaying(point.videoId)) return
+        PlayingQueue.setPlaylist(playlistFeed.toList(), source)
+        PlayerStartOverride.request(point.videoId, point.positionMs)
+        navigateVideo(stream)
+    }
+
+    /**
+     * The episode is already playing from this playlist (video or audio player): just open it.
+     * Reloading would jump back to the saved second, which is only written on pause/end and so
+     * is behind the live position while the mini player keeps playing.
+     */
+    private fun expandIfAlreadyPlaying(videoId: String): Boolean {
+        if (PlayingQueue.getCurrent()?.url?.toID() != videoId) return false
+        if (PlayingQueue.playlistFor(videoId)?.queueKey != source.queueKey) return false
+        val host = activity as? AbstractPlayerHostActivity ?: return false
+        return host.runOnPlayerFragment {
+            if (isOffline) return@runOnPlayerFragment false
+            binding.playerMotionLayout.transitionToStart()
+            true
+        } || host.runOnAudioPlayerFragment {
+            if (isOffline) return@runOnAudioPlayerFragment false
+            binding.playerMotionLayout.transitionToStart()
+            true
+        }
+    }
+
+    /** "Phát tất cả" / "Phát từ đầu": shown order as before, but always from 0:00 (R2). */
+    private fun playFromStart() {
+        val stream = getSortedVideos().firstOrNull()?.item ?: return
+        stream.url?.toID()?.let { PlayerStartOverride.request(it, 0) }
+        startVideoItemPlayback(stream)
+    }
+
+    /**
+     * Opening an empty Xem sau from the Library passes [WATCH_LATER_PENDING_ID] so that nothing is
+     * created: it shows as an empty Xem sau until a video is saved, then takes the real id.
+     */
+    private suspend fun loadPlaylist(): Playlist {
+        if (playlistId == WATCH_LATER_PENDING_ID) {
+            val found = WatchLaterHelper.findId() ?: return Playlist(name = WATCH_LATER_NAME)
+            playlistId = found
+        }
+        return PlaylistsHelper.getPlaylist(playlistId, playlistType)
     }
 
     private fun fetchPlaylist() {
         lifecycleScope.launch {
             val response = try {
-                withContext(Dispatchers.IO) {
-                    PlaylistsHelper.getPlaylist(playlistId, playlistType)
-                }
+                withContext(Dispatchers.IO) { loadPlaylist() }
             } catch (e: Exception) {
                 Log.e(TAG(), e.toString())
                 return@launch
@@ -149,18 +393,24 @@ class PlaylistFragment : DynamicLayoutManagerFragment(R.layout.fragment_playlist
             val binding = _binding ?: return@launch
 
             playlistFeed = response.relatedStreams.toMutableList()
+            resumePages.reset()
+            playlistTotal = response.videos.takeIf { it > 0 } ?: playlistFeed.size
             nextPage = response.nextpage
             playlistName = response.name
+            playlistThumbnail = response.thumbnailUrl
             isLoading = false
+            loaded = true
 
             setPlaylistThumbnail(response.thumbnailUrl)
 
             binding.playlistProgress.isGone = true
             binding.playlistAppBar.isVisible = true
             binding.playlistRecView.isVisible = true
+            binding.optionsMenu.isVisible = playlistId != WATCH_LATER_PENDING_ID
             binding.playlistName.text = response.name
 
             binding.playlistInfo.text = getChannelAndVideoString(response, response.videos)
+            showWatchLaterHeader(response.name)
             binding.playlistInfo.setOnClickListener {
                 NavigationHelper.navigateChannel(requireContext(), response.uploaderUrl)
             }
@@ -199,12 +449,8 @@ class PlaylistFragment : DynamicLayoutManagerFragment(R.layout.fragment_playlist
                 }
             }
 
-            // listener for swiping to the left or right
-            if (playlistType != PlaylistType.PUBLIC) {
-                binding.playlistRecView.setOnDismissListener { position ->
-                    removeFromPlaylist(position)
-                }
-            }
+            // no swipe-to-remove (design spec: rows never delete on swipe); removal goes through
+            // "Lưu vào playlist", which reports back via WatchLaterHelper.playlistChanges
 
             showPlaylistVideos()
 
@@ -219,7 +465,7 @@ class PlaylistFragment : DynamicLayoutManagerFragment(R.layout.fragment_playlist
                     IntentData.playlistId to playlistId,
                     IntentData.playlistName to playlistName.orEmpty(),
                     IntentData.playlistType to playlistType,
-                    IntentData.playlistThumbnail to response.thumbnailUrl,
+                    IntentData.playlistThumbnail to playlistThumbnail,
                 )
 
                 val fragmentManager = (context as BaseActivity).supportFragmentManager
@@ -253,19 +499,22 @@ class PlaylistFragment : DynamicLayoutManagerFragment(R.layout.fragment_playlist
                 sheet.show(fragmentManager)
             }
 
-            if (playlistFeed.isEmpty()) {
-                binding.nothingHere.isVisible = true
-                binding.playAll.isGone = true
-            } else {
-                binding.playAll.setOnClickListener {
-                    startVideoItemPlayback(getSortedVideos().first().item)
-                }
-            }
+            showEmptyState(response.name)
+            // listeners are set even when empty: the playlist can fill up while open (refreshVideos)
+            binding.playAll.setOnClickListener { playFromStart() }
+            binding.playFromStart.setOnClickListener { playFromStart() }
+            binding.resumePlay.setOnClickListener { playResume() }
 
             if (playlistType == PlaylistType.PUBLIC) {
                 binding.bookmark.setOnClickListener {
                     isBookmarked = !isBookmarked
                     updateBookmarkRes()
+                    binding.bookmark.announceForAccessibility(
+                        getString(
+                            if (isBookmarked) R.string.playlist_bookmarked
+                            else R.string.playlist_unbookmarked
+                        )
+                    )
                     lifecycleScope.launch(Dispatchers.IO) {
                         if (!isBookmarked) {
                             UserDataRepositoryHelper.userDataRepository
@@ -279,23 +528,17 @@ class PlaylistFragment : DynamicLayoutManagerFragment(R.layout.fragment_playlist
                 }
             } else {
                 // private playlist, means shuffle is possible because all videos are received at once
-                if (playlistFeed.isEmpty()) {
-                    binding.bookmark.isGone = true
-                } else {
-                    binding.bookmark.setIconResource(R.drawable.ic_shuffle)
-                    binding.bookmark.text = getString(R.string.shuffle)
-                    binding.bookmark.setOnClickListener {
-                        val queue = playlistFeed.shuffled()
-                        PlayingQueue.setStreams(queue)
+                binding.bookmark.setIconResource(R.drawable.ic_shuffle)
+                binding.bookmark.contentDescription = getString(R.string.shuffle)
+                TooltipCompat.setTooltipText(binding.bookmark, getString(R.string.shuffle))
+                binding.bookmark.setOnClickListener {
+                    val queue = playlistFeed.shuffled()
+                    PlayingQueue.setPlaylist(queue, source)
 
-                        navigateVideo(queue.firstOrNull() ?: return@setOnClickListener)
-                    }
+                    navigateVideo(queue.firstOrNull() ?: return@setOnClickListener)
                 }
 
-                if (playlistFeed.isEmpty()) {
-                    binding.sortBTN.isGone = true
-                } else {
-                    binding.sortBTN.isVisible = true
+                run {
                     binding.sortBTN.setOnClickListener {
                         BaseBottomSheet().apply {
                             setItems(sortOptions) { index ->
@@ -311,6 +554,8 @@ class PlaylistFragment : DynamicLayoutManagerFragment(R.layout.fragment_playlist
                 binding.sortBTN.text =
                     sortOptions[selectedSortOrder].title.getText(requireContext())
             }
+            updateActions()
+            refreshResume()
 
             updatePlaylistBookmark(response)
         }
@@ -331,7 +576,7 @@ class PlaylistFragment : DynamicLayoutManagerFragment(R.layout.fragment_playlist
         if (playlistFeed.isEmpty()) return
 
         val sortedStreams = getSortedVideos()
-        PlayingQueue.setStreams(sortedStreams.map { it.item })
+        PlayingQueue.setPlaylist(sortedStreams.map { it.item }, source)
 
         navigateVideo(streamItem)
     }
@@ -398,113 +643,13 @@ class PlaylistFragment : DynamicLayoutManagerFragment(R.layout.fragment_playlist
         updatePlaylistDuration(videos)
     }
 
-    @SuppressLint("StringFormatInvalid")
-    private fun removeFromPlaylist(sortedFeedPosition: Int) {
-        val playlistAdapter = playlistAdapter ?: return
-
-        val (video, originalPlaylistPosition) = playlistAdapter.currentList[sortedFeedPosition]
-
-        val updatedList = playlistAdapter.currentList.toMutableList()
-        updatedList.removeAt(sortedFeedPosition)
-        val fixedList = fixItemIndices(updatedList, originalPlaylistPosition, -1)
-        playlistAdapter.submitList(fixedList)
-
-        // try to remove the video from the playlist and show an undo snackbar if successful
-        lifecycleScope.launch(Dispatchers.IO) {
-            try {
-                PlaylistsHelper.removeFromPlaylist(
-                    playlistId,
-                    video.url!!.toID(),
-                    originalPlaylistPosition
-                )
-
-                val shortTitle = TextUtils.limitTextToLength(video.title.orEmpty(), 50)
-                val snackBarText = getString(
-                    R.string.successfully_removed_from_playlist,
-                    shortTitle
-                )
-
-                withContext(Dispatchers.Main) {
-                    Snackbar.make(binding.root, snackBarText, Snackbar.LENGTH_LONG)
-                        .setTextMaxLines(3)
-                        .setAction(R.string.undo) {
-                            reAddToPlaylist(
-                                video,
-                                sortedFeedPosition,
-                                originalPlaylistPosition
-                            )
-                        }
-                        .show()
-                    updateInfo(updatedList)
-                }
-            } catch (e: Exception) {
-                Log.e(TAG(), e.toString())
-                context?.toastFromMainDispatcher(R.string.unknown_error)
-            }
-        }
-    }
-
-    private fun updateInfo(updatedList: List<PlaylistItem>) {
-        val playlistCount = updatedList.size
-        binding.playlistInfo.text = getChannelAndVideoString(
-            Playlist(name = playlistName, videos = playlistCount),
-            playlistCount
-        )
-        updatePlaylistDuration(updatedList)
-        setPlaylistThumbnail(updatedList.firstOrNull()?.item?.thumbnail)
-    }
-
-    private fun reAddToPlaylist(
-        streamItem: StreamItem,
-        sortedFeedPosition: Int,
-        originalFeedPosition: Int
-    ) {
-        lifecycleScope.launch(Dispatchers.IO) {
-            try {
-                PlaylistsHelper.addToPlaylist(playlistId, streamItem)
-
-                val playlistAdapter = playlistAdapter ?: return@launch
-                val updatedList = playlistAdapter.currentList.toMutableList()
-                updatedList.add(sortedFeedPosition, PlaylistItem(streamItem, originalFeedPosition))
-                val fixedList = fixItemIndices(updatedList, originalFeedPosition, +1)
-
-                withContext(Dispatchers.Main) {
-                    playlistAdapter.submitList(fixedList)
-                    updateInfo(fixedList)
-                }
-            } catch (e: Exception) {
-                Log.e(TAG(), e.toString())
-                context?.toastFromMainDispatcher(R.string.unknown_error)
-            }
-        }
-    }
-
-    /**
-     * After removing or adding a video to a playlist, the original positions of all videos
-     * after the removed/added one change by one.
-     *
-     * E.g., if you remove the video at index 7, all videos after it move one to the left (8 -> 7, 9 -> 8, ...).
-     * In this example, the offset would be 1.
-     *
-     * I.e., this method adds the given offset to all videos with an originalPlaylistIndex > modifiedPosition.
-     */
-    private fun fixItemIndices(
-        items: List<PlaylistItem>,
-        modifiedPosition: Int,
-        offset: Int
-    ): List<PlaylistItem> {
-        return items.map {
-            if (it.originalPlaylistIndex > modifiedPosition) {
-                it.copy(originalPlaylistIndex = it.originalPlaylistIndex + offset)
-            } else {
-                it
-            }
-        }
-    }
-
     @SuppressLint("StringFormatInvalid", "StringFormatMatches")
     private fun getChannelAndVideoString(playlist: Playlist, count: Int): String {
         if (count < 0) return playlist.uploader.orEmpty()
+        if (playlistType != PlaylistType.PUBLIC) {
+            val videos = resources.getQuantityString(R.plurals.library_video_count, count, count)
+            return "${getString(R.string.playlist_mine)} · $videos"
+        }
         if (playlist.uploader == null) return getString(R.string.videoCount, count)
 
         return getString(R.string.uploaderAndVideoCount, playlist.uploader, count)
@@ -512,34 +657,51 @@ class PlaylistFragment : DynamicLayoutManagerFragment(R.layout.fragment_playlist
 
     private fun fetchNextPage() {
         if (nextPage == null || isLoading) return
+        lifecycleScope.launch { fetchNextPageAwait() }
+    }
+
+    /**
+     * Appends the next page; false if there is none, one is already loading, or it failed.
+     * [quiet]: an automatic load (resume search) — a failure is only logged, never toasted.
+     */
+    private suspend fun fetchNextPageAwait(quiet: Boolean = false): Boolean {
+        val page = nextPage
+        if (page == null || isLoading) return false
         isLoading = true
 
-        lifecycleScope.launch {
-            val response = try {
-                withContext(Dispatchers.IO) {
-                    // load locally stored playlists with the auth api
-                    MediaServiceRepository.instance.getPlaylistNextPage(playlistId, nextPage!!)
-                }
-            } catch (e: Exception) {
-                context?.toastFromMainDispatcher(e.localizedMessage.orEmpty())
-                Log.e(TAG(), e.toString())
-                return@launch
+        val response = try {
+            withContext(Dispatchers.IO) {
+                // load locally stored playlists with the auth api
+                MediaServiceRepository.instance.getPlaylistNextPage(playlistId, page)
             }
-
-            nextPage = response.nextpage
-            val currentList = playlistAdapter?.currentList.orEmpty()
-            val newList = currentList + response.relatedStreams.mapIndexed { index, item ->
-                PlaylistItem(item, currentList.size + index)
-            }
-            playlistAdapter?.submitList(newList)
-            updatePlaylistDuration(newList)
+        } catch (e: CancellationException) {
             isLoading = false
+            throw e
+        } catch (e: Exception) {
+            // let a later scroll try again (it used to stay blocked for the rest of the visit)
+            isLoading = false
+            if (!quiet) context?.toastFromMainDispatcher(e.localizedMessage.orEmpty())
+            Log.e(TAG(), e.toString())
+            return false
         }
+
+        nextPage = response.nextpage
+        // index in the original order (the shown list may be filtered by the search)
+        val start = playlistFeed.size
+        playlistFeed.addAll(response.relatedStreams)
+        val currentList = playlistAdapter?.currentList.orEmpty()
+        val newList = currentList + response.relatedStreams.mapIndexed { index, item ->
+            PlaylistItem(item, start + index)
+        }
+        playlistAdapter?.submitList(newList)
+        if (_binding != null) updatePlaylistDuration(newList)
+        isLoading = false
+        return true
     }
 
     @SuppressLint("SetTextI18n")
     private fun updatePlaylistDuration(updatedList: List<PlaylistItem>) {
-        val totalDuration = updatedList.sumOf { it.item.duration ?: 0 }
+        val totalDuration = updatedList.sumOf { maxOf(0L, it.item.duration ?: 0L) }
         binding.playlistDuration.text = DateUtils.formatElapsedTime(totalDuration) +
                 if (nextPage != null) "+" else ""
     }
@@ -560,5 +722,10 @@ class PlaylistFragment : DynamicLayoutManagerFragment(R.layout.fragment_playlist
         super.onConfigurationChanged(newConfig)
         // manually restore the recyclerview state due to https://github.com/material-components/material-components-android/issues/3473
         binding.playlistRecView.layoutManager?.onRestoreInstanceState(recyclerViewState)
+    }
+
+    private companion object {
+        /** Ruling R3: pages loaded at most to find the episode to continue. */
+        const val MAX_RESUME_PAGES = 5
     }
 }

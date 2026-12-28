@@ -58,6 +58,19 @@
         android:layout_height="wrap_content"
         android:layout_gravity="center"
         android:layout_marginStart="10dp"
+        android:importantForAccessibility="no"
         android:src="@drawable/ic_drag" />
+
+    <!-- v2: remove with a button at the end of the row instead of swiping (spec 4.1) -->
+    <ImageButton
+        android:id="@+id/remove"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_gravity="center"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/queue_remove_item"
+        android:src="@drawable/ic_close"
+        android:tooltipText="@string/queue_remove_item"
+        app:tint="?attr/colorOnSurfaceVariant" />
 
 </LinearLayout>

@@ -30,4 +30,8 @@
         <attr name="icon" format="reference" />
     </declare-styleable>
 
+    <declare-styleable name="LoadingDots">
+        <attr name="dotColor" format="color" />
+    </declare-styleable>
+
 </resources>

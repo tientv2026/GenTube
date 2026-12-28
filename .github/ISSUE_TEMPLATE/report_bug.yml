@@ -1,79 +1,47 @@
-name: 🐞 Issue Report
-description: Report a issue in LibreTube
+name: 🐞 Báo lỗi
+description: Báo lỗi trên GitHub và theo dõi cách khắc phục.
 labels: [bug]
 body:
-
   - type: textarea
-    id: reproduce-steps
+    id: steps
     attributes:
-      label: Steps to reproduce
-      description: Provide an example of the issue.
+      label: Bạn đã làm gì trước khi gặp lỗi?
       placeholder: |
-        Example:
-          1. First step
-          2. Second step
-          3. Issue here
+        1. Mở video…
+        2. Bấm…
+        3. Thấy lỗi…
     validations:
       required: true
 
   - type: textarea
-    id: expected-behavior
+    id: actual
     attributes:
-      label: Expected behavior
-      placeholder: |
-        Example:
-          "This should happen..."
-    validations:
-      required: true
-
-  - type: textarea
-    id: actual-behavior
-    attributes:
-      label: Actual behavior
-      placeholder: |
-        Example:
-          "This happened instead..."
+      label: Bạn thấy gì?
+      description: Nếu có ảnh chụp màn hình thì càng tốt.
     validations:
       required: true
 
   - type: input
-    id: libretube-version
+    id: phone
     attributes:
-      label: LibreTube version
-      description: |
-        You can find your LibreTube version in **Settings**.
-      placeholder: |
-        Example: "0.2.6"
+      label: Tên điện thoại
+      placeholder: "Ví dụ: Samsung Galaxy S23 Ultra"
     validations:
       required: true
 
   - type: input
     id: android-version
     attributes:
-      label: Android version
-      description: |
-        You can find this somewhere in your Android settings.
-      placeholder: |
-        Example: "Android 12"
+      label: Phiên bản Android
+      placeholder: "Ví dụ: Android 15"
     validations:
       required: true
 
-  - type: textarea
-    id: other-details
+  - type: input
+    id: gentube-version
     attributes:
-      label: Other details
-      placeholder: |
-        Additional details and attachments.
-
-  - type: checkboxes
-    id: acknowledgements
-    attributes:
-      label: Acknowledgements
-      description: Your issue will be closed if you haven't done these steps.
-      options:
-        - label: I have searched the existing issues and this is a new ticket, **NOT** a duplicate or related to another open issue.
-          required: true
-        - label: I have written a short but informative title.
-          required: true
-        - label: I will fill out all of the requested information in this form.
-          required: true
+      label: Phiên bản GenTube
+      description: Xem trong Cài đặt → Giới thiệu → Thông tin thiết bị.
+      placeholder: "Ví dụ: 32.1"
+    validations:
+      required: true

@@ -29,276 +29,346 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:padding="20dp">
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="8dp"
+            android:paddingVertical="4dp">
 
             <ImageView
                 android:id="@+id/minimize_player"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:background="?selectableItemBackgroundBorderless"
+                android:contentDescription="@string/tooltip_minimize"
+                android:scaleType="center"
                 android:src="@drawable/ic_arrow_down" />
 
-            <View
+            <TextView
+                android:id="@+id/audio_mode_title"
+                style="@style/TextAppearance.GenTube.SectionTitle"
                 android:layout_width="0dp"
-                android:layout_height="0dp"
-                android:layout_weight="1" />
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:gravity="center"
+                android:maxLines="1"
+                android:text="@string/audio_only_title" />
+
+            <ImageView
+                android:id="@+id/playback_options"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?selectableItemBackgroundBorderless"
+                android:contentDescription="@string/playback_options_title"
+                android:scaleType="center"
+                android:src="@drawable/ic_player_settings"
+                app:tint="?attr/colorOnSurface" />
 
             <com.google.android.material.materialswitch.MaterialSwitch
                 style="@style/Widget.Material3.CompoundButton.MaterialSwitch"
                 android:id="@+id/autoPlay"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginEnd="5dp"
+                android:layout_marginStart="4dp"
+                android:minHeight="48dp"
+                android:contentDescription="@string/settings_autoplay_next"
                 app:thumbIcon="@drawable/material_player_switch_thumb" />
 
         </LinearLayout>
 
-        <FrameLayout
+        <androidx.core.widget.NestedScrollView
+            android:id="@+id/audio_scroll"
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_weight="1">
-
-            <com.google.android.material.imageview.ShapeableImageView
-                android:id="@+id/thumbnail"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center"
-                android:layout_marginHorizontal="20dp"
-                android:layout_marginVertical="10dp"
-                android:adjustViewBounds="true"
-                android:scaleType="fitCenter"
-                app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Small"
-                tools:src="@tools:sample/backgrounds/scenic" />
+            android:layout_weight="1"
+            android:fillViewport="true">
 
             <LinearLayout
-                android:id="@+id/volumeControls"
-                android:layout_width="42dp"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_gravity="center"
-                android:background="@drawable/controls_layout_bg"
-                android:orientation="vertical"
-                android:visibility="gone"
-                tools:ignore="RtlHardcoded">
+                android:gravity="center_vertical"
+                android:orientation="vertical">
 
-                <TextView
-                    android:id="@+id/volume_textView"
-                    style="@style/SwipeControlString"
-                    android:layout_gravity="center"
-                    app:autoSizeTextType="uniform" />
+                <androidx.constraintlayout.widget.ConstraintLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginVertical="12dp">
 
-                <ProgressBar
-                    android:id="@+id/volume_progressBar"
-                    style="@android:style/Widget.ProgressBar.Horizontal"
-                    android:layout_width="7dp"
-                    android:layout_height="100dp"
-                    android:layout_gravity="center"
-                    android:layout_marginVertical="4dp"
-                    android:progressDrawable="@drawable/vertical_progressbar" />
+                    <com.google.android.material.imageview.ShapeableImageView
+                        android:id="@+id/thumbnail"
+                        android:layout_width="0dp"
+                        android:layout_height="0dp"
+                        android:layout_marginHorizontal="24dp"
+                        android:background="?attr/colorSurfaceContainerHigh"
+                        android:scaleType="centerCrop"
+                        app:layout_constraintDimensionRatio="1:1"
+                        app:layout_constraintEnd_toEndOf="parent"
+                        app:layout_constraintStart_toStartOf="parent"
+                        app:layout_constraintTop_toTopOf="parent"
+                        app:layout_constraintWidth_max="310dp"
+                        app:shapeAppearanceOverlay="@style/ShapeAppearance.GenTube.Corner22"
+                        tools:src="@tools:sample/backgrounds/scenic" />
 
-                <ImageView
-                    android:id="@+id/volume_imageView"
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
-                    android:layout_gravity="center"
-                    android:contentDescription="@string/volume"
-                    android:src="@drawable/ic_volume_up" />
+                    <LinearLayout
+                        android:id="@+id/volumeControls"
+                        android:layout_width="42dp"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/controls_layout_bg"
+                        android:orientation="vertical"
+                        android:visibility="gone"
+                        app:layout_constraintBottom_toBottomOf="@id/thumbnail"
+                        app:layout_constraintEnd_toEndOf="@id/thumbnail"
+                        app:layout_constraintStart_toStartOf="@id/thumbnail"
+                        app:layout_constraintTop_toTopOf="@id/thumbnail"
+                        tools:ignore="RtlHardcoded">
+
+                        <TextView
+                            android:id="@+id/volume_textView"
+                            style="@style/SwipeControlString"
+                            android:layout_gravity="center"
+                            app:autoSizeTextType="uniform" />
+
+                        <ProgressBar
+                            android:id="@+id/volume_progressBar"
+                            style="@android:style/Widget.ProgressBar.Horizontal"
+                            android:layout_width="7dp"
+                            android:layout_height="100dp"
+                            android:layout_gravity="center"
+                            android:layout_marginVertical="4dp"
+                            android:progressDrawable="@drawable/vertical_progressbar" />
+
+                        <ImageView
+                            android:id="@+id/volume_imageView"
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            android:layout_gravity="center"
+                            android:contentDescription="@string/volume"
+                            android:src="@drawable/ic_volume_up" />
+
+                    </LinearLayout>
+
+                    <com.github.libretube.ui.views.LoadingDots
+                        android:id="@+id/progress"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        app:layout_constraintBottom_toBottomOf="@id/thumbnail"
+                        app:layout_constraintEnd_toEndOf="@id/thumbnail"
+                        app:layout_constraintStart_toStartOf="@id/thumbnail"
+                        app:layout_constraintTop_toTopOf="@id/thumbnail" />
+
+                </androidx.constraintlayout.widget.ConstraintLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="24dp"
+                    android:layout_marginVertical="8dp"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/title"
+                        style="@style/TextViewMarquee"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:textSize="18sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/uploader"
+                        style="@style/TextViewMarquee"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:gravity="center"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:textSize="14sp" />
+
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/prev"
+                        style="?attr/materialIconButtonOutlinedStyle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:contentDescription="@string/audio_prev_video"
+                        android:gravity="center"
+                        app:icon="@drawable/ic_prev"
+                        app:iconGravity="textStart" />
+
+                    <com.google.android.material.slider.Slider
+                        android:id="@+id/time_bar"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:contentDescription="@string/audio_progress"
+                        app:labelBehavior="gone" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/next"
+                        style="?attr/materialIconButtonOutlinedStyle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="8dp"
+                        android:contentDescription="@string/audio_next_video"
+                        android:gravity="center"
+                        app:icon="@drawable/ic_next"
+                        app:iconGravity="textStart" />
+
+                </LinearLayout>
+
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:paddingHorizontal="40dp">
+
+                    <TextView
+                        android:id="@+id/current_position"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="start|center"
+                        tools:text="00:00" />
+
+                    <TextView
+                        android:id="@+id/duration"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="end|center"
+                        tools:text="10:15" />
+
+                </FrameLayout>
+
+                <com.google.android.material.button.MaterialButtonGroup
+                    android:id="@+id/buttonGroup"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="50dp"
+                    android:gravity="center_horizontal"
+                    android:paddingVertical="16dp"
+                    android:spacing="0dp">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/rewindBTN"
+                        style="?materialIconButtonFilledStyle"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:layout_weight="2"
+                        android:gravity="center"
+                        app:icon="@drawable/ic_rewind_md"
+                        app:iconGravity="textStart"
+                        app:iconSize="40dp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/play_pause"
+                        style="?attr/materialIconButtonFilledStyle"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="3"
+                        android:contentDescription="@string/pause"
+                        android:gravity="center"
+                        app:icon="@drawable/ic_pause"
+                        app:iconGravity="textStart"
+                        app:iconSize="55dp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/forwardBTN"
+                        style="?materialIconButtonFilledStyle"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:layout_weight="2"
+                        android:gravity="center"
+                        app:icon="@drawable/ic_forward_md"
+                        app:iconGravity="textStart"
+                        app:iconSize="40dp" />
+
+                </com.google.android.material.button.MaterialButtonGroup>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="8dp">
+
+                    <!-- B2: the text buttons take what the icon buttons leave, so "⋮" keeps its
+                         right margin when "Mục lục" and "Danh sách · Tập i/tổng" both show -->
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/open_chapters"
+                            style="@style/Widget.Material3.Button.TextButton.Icon"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:minHeight="48dp"
+                            android:text="@string/chapters"
+                            android:textSize="14sp"
+                            android:visibility="gone"
+                            app:icon="@drawable/ic_list" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/open_queue"
+                            style="@style/Widget.Material3.Button.TextButton.Icon"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:minHeight="48dp"
+                            android:text="@string/queue"
+                            android:textSize="14sp"
+                            android:visibility="gone"
+                            app:icon="@drawable/ic_queue" />
+
+                    </LinearLayout>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/sleep_timer"
+                        style="?materialIconButtonOutlinedStyle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:contentDescription="@string/sleep_timer"
+                        app:icon="@drawable/ic_sleep" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/show_more"
+                        style="?attr/materialIconButtonFilledStyle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:contentDescription="@string/tooltip_options"
+                        android:gravity="center"
+                        app:icon="@drawable/ic_three_dots"
+                        app:iconGravity="textStart" />
+
+                </LinearLayout>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/open_video"
+                    style="@style/Widget.Material3.Button.TonalButton.Icon"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="24dp"
+                    android:layout_marginTop="8dp"
+                    android:layout_marginBottom="16dp"
+                    android:minHeight="48dp"
+                    android:contentDescription="@string/back_to_video"
+                    android:text="@string/action_watch_video"
+                    app:icon="@drawable/ic_video" />
 
             </LinearLayout>
 
-            <com.google.android.material.loadingindicator.LoadingIndicator
-                android:id="@+id/progress"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center" />
-
-        </FrameLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_margin="20dp"
-            android:orientation="vertical">
-
-            <TextView
-                android:id="@+id/title"
-                style="@style/TextViewMarquee"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:textSize="24sp" />
-
-            <TextView
-                android:id="@+id/uploader"
-                style="@style/TextViewMarquee"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:textSize="18sp" />
-
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/prev"
-                style="?attr/materialIconButtonOutlinedStyle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:gravity="center"
-                app:iconGravity="textStart"
-                app:icon="@drawable/ic_prev" />
-
-            <com.google.android.material.slider.Slider
-                android:id="@+id/time_bar"
-                android:layout_width="0dp"
-                android:layout_weight="1"
-                android:layout_height="wrap_content"
-                app:labelBehavior="gone" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/next"
-                style="?attr/materialIconButtonOutlinedStyle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:gravity="center"
-                app:iconGravity="textStart"
-                app:icon="@drawable/ic_next" />
-
-        </LinearLayout>
-
-        <FrameLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:paddingHorizontal="40dp">
-
-            <TextView
-                android:id="@+id/current_position"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="start|center"
-                tools:text="00:00" />
-
-            <TextView
-                android:id="@+id/duration"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="end|center"
-                tools:text="10:15" />
-
-        </FrameLayout>
-
-        <com.google.android.material.button.MaterialButtonGroup
-            android:id="@+id/buttonGroup"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:spacing="0dp"
-            android:paddingVertical="30dp"
-            android:layout_marginHorizontal="50dp"
-            android:gravity="center_horizontal">
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/rewindBTN"
-                style="?materialIconButtonFilledStyle"
-                android:layout_width="0dp"
-                android:layout_weight="2"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center"
-                android:gravity="center"
-                app:iconGravity="textStart"
-                app:iconSize="40dp"
-                app:icon="@drawable/ic_rewind_md" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/play_pause"
-                style="?attr/materialIconButtonFilledStyle"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="3"
-                android:gravity="center"
-                app:iconGravity="textStart"
-                app:iconSize="55dp"
-                app:icon="@drawable/ic_pause" />
-
-            <com.google.android.material.button.MaterialButton
-                style="?materialIconButtonFilledStyle"
-                android:id="@+id/forwardBTN"
-                android:layout_width="0dp"
-                android:layout_weight="2"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center"
-                android:gravity="center"
-                app:iconGravity="textStart"
-                app:iconSize="40dp"
-                app:icon="@drawable/ic_forward_md" />
-
-        </com.google.android.material.button.MaterialButtonGroup>
-
-        <FrameLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:paddingHorizontal="16dp"
-            android:paddingVertical="16dp">
-
-            <com.google.android.material.button.MaterialButtonGroup
-                style="@style/Widget.Material3.MaterialButtonGroup.Connected"
-                android:layout_width="wrap_content"
-                android:layout_height="50dp"
-                android:gravity="center_horizontal"
-                android:layout_gravity="start|center_vertical">
-
-                <com.google.android.material.button.MaterialButton
-                    style="?materialIconButtonOutlinedStyle"
-                    android:id="@+id/open_queue"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    app:icon="@drawable/ic_queue" />
-
-                <com.google.android.material.button.MaterialButton
-                    style="?materialIconButtonOutlinedStyle"
-                    android:id="@+id/open_chapters"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    app:icon="@drawable/ic_frame" />
-
-                <com.google.android.material.button.MaterialButton
-                    style="?materialIconButtonOutlinedStyle"
-                    android:id="@+id/playback_options"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    app:icon="@drawable/ic_speed" />
-
-                <com.google.android.material.button.MaterialButton
-                    style="?materialIconButtonOutlinedStyle"
-                    android:id="@+id/sleep_timer"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    app:icon="@drawable/ic_sleep" />
-
-                <com.google.android.material.button.MaterialButton
-                    style="?materialIconButtonOutlinedStyle"
-                    android:id="@+id/open_video"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    app:icon="@drawable/ic_video" />
-
-            </com.google.android.material.button.MaterialButtonGroup>
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/show_more"
-                style="?attr/materialIconButtonFilledStyle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:gravity="center"
-                app:iconGravity="textStart"
-                android:layout_gravity="end|center_vertical"
-                app:icon="@drawable/ic_three_dots" />
-
-        </FrameLayout>
+        </androidx.core.widget.NestedScrollView>
 
     </LinearLayout>
 

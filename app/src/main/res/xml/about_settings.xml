@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <Preference
+        android:layout="@layout/preference_about_header"
+        android:selectable="false"
+        app:key="about_header" />
+
+    <PreferenceCategory>
+
+        <Preference
+            android:icon="@drawable/ic_update"
+            app:key="update"
+            app:summary="@string/version"
+            app:title="@string/update_summary" />
+
+        <Preference
+            android:icon="@drawable/ic_info"
+            app:key="crashlog"
+            app:title="@string/crashlog" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory>
+
+        <Preference
+            android:icon="@drawable/ic_donate"
+            app:key="about_donate"
+            app:summary="@string/about_donate_summary"
+            app:title="@string/donate" />
+
+        <Preference
+            android:icon="@drawable/ic_region"
+            app:key="about_website"
+            app:summary="@string/about_website_summary"
+            app:title="@string/website" />
+
+        <Preference
+            android:icon="@drawable/ic_github"
+            app:key="about_github"
+            app:summary="@string/about_github_summary"
+            app:title="@string/github" />
+
+        <Preference
+            android:icon="@drawable/ic_license"
+            app:key="about_license"
+            app:title="@string/license" />
+
+        <Preference
+            android:icon="@drawable/ic_device"
+            app:key="about_device"
+            app:title="@string/device_info" />
+
+    </PreferenceCategory>
+
+</PreferenceScreen>

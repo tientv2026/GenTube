@@ -16,6 +16,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private const val CORNER_RADIUS_PX = 16f
+
 /**
  * Shows the already watched time under the video
  * @param videoId The id of the video to inspect
@@ -42,6 +44,8 @@ fun View.setWatchProgressLength(positionMillis: Long?, duration: Long) {
 
     updateLayoutParams<ConstraintLayout.LayoutParams> {
         matchConstraintPercentWidth = progress.toFloat() / duration.toFloat()
+        // B1: a bar of a few px is clipped away by the rounded corners; keep it visible
+        matchConstraintMinWidth = (2 * CORNER_RADIUS_PX).toInt()
     }
 
     var backgroundColor = ThemeHelper.getThemeColor(
@@ -58,7 +62,7 @@ fun View.setWatchProgressLength(positionMillis: Long?, duration: Long) {
     clipToOutline = true
     outlineProvider = object : ViewOutlineProvider() {
         override fun getOutline(view: View, outline: Outline) {
-            outline.setRoundRect(0, 0, view.width, view.height, 16f)
+            outline.setRoundRect(0, 0, view.width, view.height, CORNER_RADIUS_PX)
         }
     }
 

@@ -20,6 +20,7 @@ import com.github.libretube.helpers.PlayerHelper
 import com.github.libretube.helpers.PreferenceHelper
 import com.github.libretube.repo.FeedRefresh
 import com.github.libretube.repo.UserDataRepositoryHelper
+import com.github.libretube.util.HomeLoadRule
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -49,8 +50,6 @@ class HomeViewModel : ViewModel() {
     val isLoading: MutableLiveData<Boolean> = MutableLiveData(true)
     val loadedSuccessfully: MutableLiveData<Boolean> = MutableLiveData(false)
 
-    private val sections get() = listOf(trending, feed, bookmarks, playlists, continueWatching)
-
     private var loadHomeJob: Job? = null
 
     fun loadHomeFeed(
@@ -71,7 +70,7 @@ class HomeViewModel : ViewModel() {
                     async { if (visibleItems.contains(PLAYLISTS)) loadPlaylists() },
                     async { if (visibleItems.contains(WATCHING)) loadVideosToContinueWatching() }
                 )
-                loadedSuccessfully.value = sections.any { it.value != null }
+                loadedSuccessfully.value = hasLoadedContent()
                 isLoading.value = false
             }
 
@@ -81,6 +80,29 @@ class HomeViewModel : ViewModel() {
                     onUnusualLoadTime.invoke()
                 }
             }
+        }
+    }
+
+    /** Success rule lives in [HomeLoadRule] (unit-tested): local-only empties never count. */
+    private fun hasLoadedContent() = HomeLoadRule.hasContent(
+        trendingLoaded = trending.value != null,
+        feedLoaded = feed.value != null,
+        continueCount = continueWatching.value.orEmpty().size,
+        bookmarkCount = bookmarks.value.orEmpty().size,
+        playlistCount = playlists.value.orEmpty().size
+    )
+
+    /** Reloads only the subscriptions feed (e.g. after the user subscribed to a channel). */
+    fun reloadFeed(subscriptionsViewModel: SubscriptionsViewModel) {
+        viewModelScope.launch { loadFeed(subscriptionsViewModel) }
+    }
+
+    /** Reloads only the sections backed by the user's own data (after a sync pull). */
+    fun reloadUserData() {
+        viewModelScope.launch {
+            loadBookmarks()
+            loadPlaylists()
+            loadVideosToContinueWatching()
         }
     }
 
@@ -108,6 +130,7 @@ class HomeViewModel : ViewModel() {
 
     private suspend fun loadFeed(subscriptionsViewModel: SubscriptionsViewModel) {
         runSafely(
+            allowEmpty = true,
             onSuccess = { videos -> feed.updateIfChanged(videos) },
             ioBlock = { tryLoadFeed(subscriptionsViewModel) }
         )
@@ -115,6 +138,7 @@ class HomeViewModel : ViewModel() {
 
     private suspend fun loadBookmarks() {
         runSafely(
+            allowEmpty = true,
             onSuccess = { newBookmarks -> bookmarks.updateIfChanged(newBookmarks) },
             ioBlock = { UserDataRepositoryHelper.userDataRepository.getPlaylistBookmarks() }
         )
@@ -130,18 +154,19 @@ class HomeViewModel : ViewModel() {
     private suspend fun loadVideosToContinueWatching() {
         if (!PlayerHelper.watchHistoryEnabled) return
         runSafely(
+            allowEmpty = true,
             onSuccess = { videos -> continueWatching.updateIfChanged(videos) },
             ioBlock = ::loadWatchingFromDB
         )
     }
 
     private suspend fun loadWatchingFromDB(): List<StreamItem> {
-        val (videos, _) = runCatching {
-            UserDataRepositoryHelper.userDataRepository.getWatchHistory(
-                20, null,
-                WatchHistoryStatus.ALL
-            )
-        }.getOrElse { Pair(emptyList(), null) }
+        // errors propagate (runSafely swallows them) so that a failure never publishes an
+        // empty "nothing to continue" state over existing content
+        val (videos, _) = UserDataRepositoryHelper.userDataRepository.getWatchHistory(
+            20, null,
+            WatchHistoryStatus.ALL
+        )
 
         return DatabaseHelper
             .filterUnwatched(videos.map { it.video })

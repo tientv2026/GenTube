@@ -8,6 +8,7 @@ import android.os.Bundle
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.view.WindowCompat
 import com.github.libretube.R
 import com.github.libretube.constants.PreferenceKeys
 import com.github.libretube.helpers.LocaleHelper
@@ -54,9 +55,15 @@ open class BaseActivity : AppCompatActivity() {
             hasCutout = WindowHelper.hasCutout(view)
             window.decorView.onApplyWindowInsets(insets)
         }
+        super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        super.onCreate(savedInstanceState)
+        // The app's selected theme can differ from the device's day/night mode.
+        val lightBackground = !ThemeHelper.isDarkMode(this)
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = lightBackground
+            isAppearanceLightNavigationBars = lightBackground
+        }
     }
 
     override fun attachBaseContext(newBase: Context?) {

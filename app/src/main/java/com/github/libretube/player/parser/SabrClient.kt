@@ -40,8 +40,11 @@ import video_streaming.StreamerContextOuterClass.StreamerContext
 import video_streaming.StreamerContextOuterClass.StreamerContext.SabrContext
 import video_streaming.UmpPartId.UMPPartId
 import video_streaming.VideoPlaybackAbrRequestOuterClass.VideoPlaybackAbrRequest
+import java.io.IOException
 import java.time.Instant
 import kotlin.math.max
+
+class AttestationRequiredException : IOException("Attestation required")
 
 class PlaybackRequest(
     /* Format for which new media data is being requested */
@@ -612,7 +615,7 @@ class SabrClient private constructor(
                     }
                     // we assume that we got an attestation pending warning before and already tried to regenerate the token,
                     // but it's not accepted, so we bail
-                    3 -> throw Exception("Attestation required")
+                    3 -> throw AttestationRequiredException()
                     else -> Log.e(TAG, "processPart: Unknown StreamProtectionStatus (${status.status})")
                 }
             }

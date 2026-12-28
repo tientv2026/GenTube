@@ -20,9 +20,11 @@ import com.github.libretube.extensions.formatShort
 import com.github.libretube.helpers.ClipboardHelper
 import com.github.libretube.helpers.PlayerHelper
 import com.github.libretube.ui.activities.VideoTagsAdapter
+import com.github.libretube.util.DurationLabel
 import com.github.libretube.util.HtmlParser
 import com.github.libretube.util.LinkHandler
 import com.github.libretube.util.TextUtils
+import com.github.libretube.util.clockLabel
 import java.util.Locale
 
 class DescriptionLayout(
@@ -59,14 +61,26 @@ class DescriptionLayout(
         binding.playerSponsorBadge.text = SponsorBlockLabelHelper.categoryLabel(category)?.let { context.getString(it) }
     }
 
+    fun setResumedAt(positionMs: Long?) {
+        binding.playerResumeAt.isVisible = positionMs != null
+        if (positionMs != null) {
+            binding.playerResumeAt.text =
+                context.getString(R.string.player_resumed_from, clockLabel(positionMs / 1000))
+        }
+    }
+
     @SuppressLint("SetTextI18n")
     fun setStreams(streams: Streams) {
         this.streams = streams
 
-        val views = streams.views.formatShort()
         val date = TextUtils.formatRelativeDate(streams.uploaded ?: -1L)
         binding.run {
-            playerViewsInfo.text = context.getString(R.string.normal_views, views, TextUtils.SEPARATOR + date)
+            playerViewsInfo.text = DurationLabel.viewsAndDate(
+                streams.views,
+                { context.getString(R.string.normal_views, it.formatShort(), "") },
+                date.toString(),
+                TextUtils.SEPARATOR
+            )
 
             textLike.text = streams.likes.formatShort()
             textDislike.isVisible = streams.dislikes >= 0
@@ -142,14 +156,24 @@ class DescriptionLayout(
         if (!isNewStateExpanded) {
             // show a short version of the view count and date
             val formattedDate = TextUtils.formatRelativeDate(streams.uploaded ?: -1L)
-            binding.playerViewsInfo.text = context.getString(R.string.normal_views, streams.views.formatShort(),  TextUtils.SEPARATOR + formattedDate)
+            binding.playerViewsInfo.text = DurationLabel.viewsAndDate(
+                streams.views,
+                { context.getString(R.string.normal_views, it.formatShort(), "") },
+                formattedDate.toString(),
+                TextUtils.SEPARATOR
+            )
 
             // limit the title height to two lines
             binding.playerTitle.maxLines = 2
         } else {
             // show the full view count and upload date
             val formattedDate = streams.uploadTimestamp?.let { TextUtils.localizeInstant(it) }.orEmpty()
-            binding.playerViewsInfo.text = context.getString(R.string.normal_views, "%,d".format(streams.views),  TextUtils.SEPARATOR + formattedDate)
+            binding.playerViewsInfo.text = DurationLabel.viewsAndDate(
+                streams.views,
+                { context.getString(R.string.normal_views, "%,d".format(it), "") },
+                formattedDate.toString(),
+                TextUtils.SEPARATOR
+            )
 
             // show the whole title
             binding.playerTitle.maxLines = Int.MAX_VALUE

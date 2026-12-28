@@ -19,9 +19,9 @@ data class WatchHistoryItem(
     @ColumnInfo var uploaderAvatar: String? = null,
     @ColumnInfo var thumbnailUrl: String? = null,
     @ColumnInfo val duration: Long? = null,
-    @ColumnInfo val isShort: Boolean = false
-
-    // TODO: store date when the video was added to the history
+    @ColumnInfo val isShort: Boolean = false,
+    /** Thời điểm xem gần nhất (ms); 0 = chưa biết (lịch sử trước bản v2). */
+    @ColumnInfo(defaultValue = "0") val watchedAt: Long = 0
 ) {
     val isLive get() = (duration == null) || (duration <= 0L)
 

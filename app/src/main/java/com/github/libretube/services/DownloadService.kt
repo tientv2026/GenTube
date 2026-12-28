@@ -59,6 +59,7 @@ import com.github.libretube.repo.DownloadProvider
 import com.github.libretube.repo.RawByteStreamDownloadProvider
 import com.github.libretube.repo.SabrDownloadProvider
 import com.github.libretube.ui.activities.MainActivity
+import com.github.libretube.util.VideoErrorReason
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -172,7 +173,7 @@ class DownloadService : LifecycleService() {
             }
         } catch (e: Exception) {
             Log.e(TAG(), e.stackTraceToString())
-            toastFromMainDispatcher(e.localizedMessage.orEmpty())
+            toastFromMainDispatcher(VideoErrorReason.describe(this@DownloadService, e))
             return null
         }
 

@@ -1,16 +1,19 @@
 package com.github.libretube.ui.adapters
 
 import android.annotation.SuppressLint
+import android.graphics.Typeface
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.core.os.bundleOf
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
+import androidx.core.view.updateLayoutParams
 import androidx.recyclerview.widget.ListAdapter
 import com.github.libretube.api.obj.StreamItem
 import com.github.libretube.constants.IntentData
 import com.github.libretube.databinding.VideoRowBinding
 import com.github.libretube.db.DatabaseHolder
+import com.github.libretube.extensions.dpToPx
 import com.github.libretube.extensions.toID
 import com.github.libretube.helpers.ImageHelper
 import com.github.libretube.helpers.NavigationHelper
@@ -29,7 +32,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class VideosAdapter(
-    private val showChannelInfo: Boolean = true
+    private val showChannelInfo: Boolean = true,
+    /** "Video nhỏ" of the v2 spec: 38% thumbnail, 11 dp corners and gaps, 14 sp medium title */
+    private val compact: Boolean = false
 ) : ListAdapter<StreamItem, VideosViewHolder>(DiffUtilItemCallback()) {
 
     fun insertItems(newItems: List<StreamItem>) {
@@ -56,10 +61,11 @@ class VideosAdapter(
         val fragmentManager = activity.supportFragmentManager
 
         with(holder.binding) {
+            if (compact) applyCompactStyle()
             videoTitle.text = video.title
             videoInfo.text = TextUtils.formatViewsString(root.context, video.views ?: -1, video.uploaded)
 
-            video.duration?.let { thumbnailDuration.setFormattedDuration(it, video.isShort, video.uploaded) }
+            thumbnailDuration.setFormattedDuration(video.duration ?: -1L, video.isShort, video.uploaded)
             watchProgress.setWatchProgressLength(videoId, video.duration ?: 0L)
             ImageHelper.loadImage(video.thumbnail, thumbnail)
 
@@ -108,6 +114,24 @@ class VideosAdapter(
                     }
                 }
             }
+        }
+    }
+
+    private fun VideoRowBinding.applyCompactStyle() {
+        val gap = 11f.dpToPx()
+        guideline.setGuidelinePercent(0.38f)
+        thumbnailCard.radius = 11f.dpToPx().toFloat()
+        // 7 dp above and below each row → 14 dp between rows
+        root.setPadding(root.paddingLeft, 7f.dpToPx(), root.paddingRight, 7f.dpToPx())
+        videoTitle.textSize = 14f
+        videoTitle.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        videoInfo.textSize = 12f
+        channelName.textSize = 12f
+        videoTitle.updateLayoutParams<ViewGroup.MarginLayoutParams> { marginStart = gap }
+        videoInfoContainer.updateLayoutParams<ViewGroup.MarginLayoutParams> { marginStart = gap }
+        channelContainer.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+            marginStart = gap
+            marginEnd = 0
         }
     }
 }

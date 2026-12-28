@@ -2,6 +2,31 @@
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
+    <PreferenceCategory>
+
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:icon="@drawable/ic_play_circle"
+            app:key="autoplay"
+            app:title="@string/settings_autoplay_next" />
+
+        <ListPreference
+            android:defaultValue=""
+            android:entries="@array/defres"
+            android:entryValues="@array/defresValue"
+            android:icon="@drawable/ic_hd"
+            app:key="default_res"
+            app:title="@string/settings_default_quality"
+            app:useSimpleSummaryProvider="true" />
+
+        <ListPreference
+            android:defaultValue="1.0"
+            android:icon="@drawable/ic_speed"
+            app:key="playback_speed"
+            app:title="@string/settings_playback_speed" />
+
+    </PreferenceCategory>
+
     <PreferenceCategory app:title="@string/gestures">
 
         <SwitchPreferenceCompat
@@ -151,6 +176,17 @@
             android:summary="@string/play_automatically_summary"
             app:key="play_automatically"
             app:title="@string/play_automatically" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory>
+
+        <!-- the former "Audio and video" root page, reached from here -->
+        <Preference
+            android:icon="@drawable/ic_movie"
+            app:key="audio_video"
+            app:summary="@string/audio_video_summary"
+            app:title="@string/settings_other_audio_video" />
 
     </PreferenceCategory>
 

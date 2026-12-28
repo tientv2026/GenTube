@@ -28,6 +28,7 @@ import com.github.libretube.api.obj.Streams
 import com.github.libretube.constants.CustomPlaybackException
 import com.github.libretube.constants.IntentData
 import com.github.libretube.db.DatabaseHelper
+import com.github.libretube.db.DatabaseHolder.Database
 import com.github.libretube.extensions.TAG
 import com.github.libretube.extensions.parcelable
 import com.github.libretube.extensions.setMetadata
@@ -36,9 +37,16 @@ import com.github.libretube.extensions.updateParameters
 import com.github.libretube.helpers.PlayerHelper
 import com.github.libretube.helpers.PlayerHelper.getSubtitleRoleFlags
 import com.github.libretube.parcelable.PlayerData
+import com.github.libretube.player.PlaybackSource
 import com.github.libretube.player.SabrMediaSource
+import com.github.libretube.player.hasDirectUrl
 import com.github.libretube.player.manifest.SabrManifest
+import com.github.libretube.player.playbackSource
 import com.github.libretube.repo.UserDataRepositoryHelper
+import com.github.libretube.util.StartupTiming
+import com.github.libretube.util.PlayerStartOverride
+import com.github.libretube.util.VideoErrorReason
+import com.github.libretube.util.VideoPrefetch
 import com.github.libretube.util.DeArrowUtil
 import com.github.libretube.util.PlayingQueue
 import com.github.libretube.util.YoutubeHlsPlaylistParser
@@ -48,7 +56,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
 
 /**
  * Loads the selected videos audio in background mode with a notification area.
@@ -73,9 +80,30 @@ open class OnlinePlayerService : AbstractPlayerService() {
     Current job that's loading a new video (the value is null if no video is loading at the moment).
      */
     private var fetchVideoInfoJob: Job? = null
+    private var recordedPlaylist = false
 
     private val playerListener = object : Player.Listener {
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            if (!isPlaying || recordedPlaylist || !PlayerHelper.watchHistoryEnabled) return
+            val source = PlayingQueue.playlistFor(videoId) ?: return
+            val video = streams?.toStreamItem(videoId) ?: return
+            val item = source.historyItem(
+                UserDataRepositoryHelper.playlistHistoryOwner, video, System.currentTimeMillis()
+            ) ?: return
+            recordedPlaylist = true
+            scope.launch {
+                runCatching { Database.playlistHistoryDao().record(item) }
+                    .onFailure { Log.e(TAG(), "Could not store playlist history", it) }
+            }
+        }
+
+        override fun onRenderedFirstFrame() {
+            StartupTiming.mark("first frame")
+        }
+
         override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_READY) StartupTiming.mark("ready")
+            if (playbackState == Player.STATE_BUFFERING) StartupTiming.mark("buffering")
             when (playbackState) {
                 Player.STATE_ENDED -> {
                     if (!isTransitioning) playNextVideo(relatedStreams = streams?.relatedStreams)
@@ -124,8 +152,11 @@ open class OnlinePlayerService : AbstractPlayerService() {
 
     override suspend fun startPlayback() {
         super.startPlayback()
+        StartupTiming.begin(videoId)
+        recordedPlaylist = false
 
-        val timestampMs = startTimestampSeconds?.times(1000) ?: 0L
+        val override = PlayerStartOverride.consume(videoId)
+        val timestampMs = override ?: (startTimestampSeconds?.times(1000) ?: 0L)
         startTimestampSeconds = null
 
         // stop any previous task for loading video info
@@ -136,15 +167,18 @@ open class OnlinePlayerService : AbstractPlayerService() {
         fetchVideoInfoJob = scope.launch {
             streams = withContext(Dispatchers.IO) {
                 try {
-                    MediaServiceRepository.instance.getStreams(videoId).let {
+                    VideoPrefetch.streams.get(videoId).let {
                         DeArrowUtil.deArrowStreams(it, videoId)
                     }
                 } catch (e: Exception) {
                     Log.e(TAG(), e.stackTraceToString())
 
-                    val message = e.localizedMessage.orEmpty()
-                    val errorCode = when (e) {
-                        is ContentNotAvailableException -> CustomPlaybackException.ERROR_CONTENT_NOT_AVAILABLE
+                    // YouTube's refusals carry English text: show our own sentence instead
+                    val reason = VideoErrorReason.of(e)
+                    val message = reason?.let { getString(it.message) } ?: e.localizedMessage.orEmpty()
+                    val errorCode = when {
+                        reason?.isFinal == true -> CustomPlaybackException.ERROR_CONTENT_NOT_AVAILABLE
+                        reason != null -> CustomPlaybackException.ERROR_RETRYABLE_REASON
                         else -> PlaybackException.ERROR_CODE_IO_UNSPECIFIED
                     }
                     val exception = PlaybackException(
@@ -162,14 +196,16 @@ open class OnlinePlayerService : AbstractPlayerService() {
                     return@withContext null
                 }
             } ?: return@launch
+            StartupTiming.mark("streams")
 
             streams?.toStreamItem(videoId)?.let {
                 // save the current stream to the queue
                 PlayingQueue.updateCurrent(it)
 
-                if (!PlayingQueue.hasNext()) {
+                if (!PlayingQueue.hasNext() && PlayingQueue.playlistFor(videoId) == null) {
                     PlayingQueue.updateQueue(it, playlistId, channelId)
                 }
+                playlistId = null
 
                 // update feed item with newer information, e.g. more up-to-date views
                 SubscriptionHelper.submitFeedItemChange(it.toFeedItem())
@@ -182,7 +218,7 @@ open class OnlinePlayerService : AbstractPlayerService() {
 
             withContext(Dispatchers.Main) {
                 setStreamSource()
-                configurePlayer(timestampMs)
+                configurePlayer(timestampMs, useSavedPosition = override == null)
             }
         }
 
@@ -190,11 +226,11 @@ open class OnlinePlayerService : AbstractPlayerService() {
         fetchVideoInfoJob = null
     }
 
-    private fun configurePlayer(seekToPositionMs: Long) {
+    private fun configurePlayer(seekToPositionMs: Long, useSavedPosition: Boolean) {
         // seek to the previous position if available
         if (seekToPositionMs != 0L) {
             exoPlayer?.seekTo(seekToPositionMs)
-        } else if (watchPositionsEnabled) {
+        } else if (useSavedPosition && watchPositionsEnabled) {
             scope.launch(Dispatchers.IO) {
                 UserDataRepositoryHelper.userDataRepository.getFromWatchHistory(videoId)?.metadata?.positionMillis?.let {
                     if (!DatabaseHelper.isVideoWatched(it, streams?.duration)) {
@@ -207,6 +243,7 @@ open class OnlinePlayerService : AbstractPlayerService() {
         exoPlayer?.apply {
             // automatically start playback when using the audio player
             playWhenReady = PlayerHelper.playAutomatically || isAudioOnlyPlayer
+            StartupTiming.mark("prepare")
             prepare()
         }
     }
@@ -233,102 +270,44 @@ open class OnlinePlayerService : AbstractPlayerService() {
     private fun setStreamSource() {
         val streams = streams ?: return
 
-        when {
-            // SABR
-            // skip SABR for livestreams, as the player impl has no support for it
-            !streams.isLive && streams.serverAbrStreamingUrl != null && streams.videoPlaybackUstreamerConfig != null -> {
-                val sabrMediaSourceFactory = SabrMediaSource.Factory(
-                    SabrManifest(videoId, streams)
-                )
-                val mediaItem = createMediaItem(
-                    streams.serverAbrStreamingUrl.toUri(),
-                    "application/vnd.yt-ump",
-                    streams
-                )
-                val mediaSource = sabrMediaSourceFactory.createMediaSource(mediaItem)
-                val mediaSources = listOf<MediaSource>(mediaSource) + streams.subtitles.map {
-                    val format = Format.Builder()
-                        .setSampleMimeType(it.mimeType)
-                        .setLanguage(it.code)
-                        .setRoleFlags(getSubtitleRoleFlags(it))
-                        .build()
-                    val subtitleParserFactory = DefaultSubtitleParserFactory()
-                    val extractorsFactory = ExtractorsFactory {
-                        arrayOf(
-                            SubtitleExtractor(
-                                subtitleParserFactory.create(format), format
-                            )
-                        )
-                    }
-                    val progressiveMediaSourceFactory = ProgressiveMediaSource.Factory(
-                        DefaultDataSource.Factory(this), extractorsFactory
-                    ).setLoadOnlySelectedTracks(true)
-                    try {
-                        // `enableLazyLoadingWithSingleTrack` is private
-                        val method =
-                            ProgressiveMediaSource.Factory::class.java.getDeclaredMethod(
-                                "enableLazyLoadingWithSingleTrack",
-                                Int::class.java,
-                                Format::class.java
-                            )
-                        method.isAccessible = true
-                        method.invoke(
-                            progressiveMediaSourceFactory, SubtitleExtractor.TRACK_ID,
-                            format
-                                .buildUpon()
-                                .setSampleMimeType(MimeTypes.APPLICATION_MEDIA3_CUES)
-                                .setCodecs(format.sampleMimeType)
-                                .setCueReplacementBehavior(
-                                    subtitleParserFactory.getCueReplacementBehavior(
-                                        format
-                                    )
-                                )
-                                .build()
-                        )
-                    } catch (e: Exception) {
-                        Log.w(
-                            this::class.simpleName,
-                            "failed to set subtitle lazy-loading: ${e.stackTrace}"
-                        )
-                    }
-                    progressiveMediaSourceFactory.createMediaSource(MediaItem.fromUri(it.url!!))
-                }.toList()
-
-                exoPlayer?.setMediaSource(MergingMediaSource(*mediaSources.toTypedArray()))
-                return
-            }
-            // DASH
-            !streams.isLive && streams.videoStreams.any { it.url?.startsWith("sabr://") != true } -> {
-                // only use the dash manifest generated by YT if either it's a livestream or no other source is available
-                val dashUri =
-                    if (streams.isLive && !streams.dash.isNullOrBlank()) {
-                            streams.dash.toUri()
-                    } else {
-                        PlayerHelper.createDashSource(streams.copy(videoStreams = streams.videoStreams.filter {
-                            it.url?.startsWith("sabr://") != true
-                        }), this)
-                    }
-
-                val mediaItem = createMediaItem(dashUri, MimeTypes.APPLICATION_MPD, streams)
-                exoPlayer?.setMediaItem(mediaItem)
-            }
-            // HLS as last fallback
-            streams.hls != null -> {
+        val source = streams.playbackSource()
+        Log.d("GenTubePlayback", "Using $source")
+        when (source) {
+            PlaybackSource.HLS -> {
                 val hlsMediaSourceFactory = HlsMediaSource.Factory(DefaultDataSource.Factory(this))
                     .setPlaylistParserFactory(YoutubeHlsPlaylistParser.Factory())
 
                 val mediaItem = createMediaItem(
-                    streams.hls.toUri(),
+                    requireNotNull(streams.hls).toUri(),
                     MimeTypes.APPLICATION_M3U8,
                     streams
                 )
                 val mediaSource = hlsMediaSourceFactory.createMediaSource(mediaItem)
 
-                exoPlayer?.setMediaSource(mediaSource)
+                setSourceWithSubtitles(mediaSource, streams)
                 return
             }
-            // NO STREAM FOUND
-            else -> {
+            PlaybackSource.SABR -> {
+                val sabrMediaSourceFactory = SabrMediaSource.Factory(
+                    SabrManifest(videoId, streams)
+                )
+                val mediaItem = createMediaItem(
+                    requireNotNull(streams.serverAbrStreamingUrl).toUri(),
+                    "application/vnd.yt-ump",
+                    streams
+                )
+                val mediaSource = sabrMediaSourceFactory.createMediaSource(mediaItem)
+                setSourceWithSubtitles(mediaSource, streams)
+                return
+            }
+            PlaybackSource.DASH -> {
+                val directStreams = streams.videoStreams.filter { it.hasDirectUrl() }
+                val dashUri = PlayerHelper.createDashSource(streams.copy(videoStreams = directStreams), this)
+
+                val mediaItem = createMediaItem(dashUri, MimeTypes.APPLICATION_MPD, streams)
+                exoPlayer?.setMediaItem(mediaItem)
+            }
+            PlaybackSource.UNAVAILABLE -> {
                 val message = ContextCompat.getString(this, R.string.unknown_error)
                 val exception = PlaybackException(
                     message,
@@ -341,6 +320,62 @@ open class OnlinePlayerService : AbstractPlayerService() {
                 return
             }
         }
+    }
+
+    private fun setSourceWithSubtitles(mediaSource: MediaSource, streams: Streams) {
+        if (streams.subtitles.isEmpty()) {
+            exoPlayer?.setMediaSource(mediaSource)
+            return
+        }
+        val mediaSources = listOf<MediaSource>(mediaSource) + streams.subtitles.map {
+            val format = Format.Builder()
+                .setSampleMimeType(it.mimeType)
+                .setLanguage(it.code)
+                .setRoleFlags(getSubtitleRoleFlags(it))
+                .build()
+            val subtitleParserFactory = DefaultSubtitleParserFactory()
+            val extractorsFactory = ExtractorsFactory {
+                arrayOf(
+                    SubtitleExtractor(
+                        subtitleParserFactory.create(format), format
+                    )
+                )
+            }
+            val progressiveMediaSourceFactory = ProgressiveMediaSource.Factory(
+                DefaultDataSource.Factory(this), extractorsFactory
+            ).setLoadOnlySelectedTracks(true)
+            try {
+                // `enableLazyLoadingWithSingleTrack` is private
+                val method =
+                    ProgressiveMediaSource.Factory::class.java.getDeclaredMethod(
+                        "enableLazyLoadingWithSingleTrack",
+                        Int::class.java,
+                        Format::class.java
+                    )
+                method.isAccessible = true
+                method.invoke(
+                    progressiveMediaSourceFactory, SubtitleExtractor.TRACK_ID,
+                    format
+                        .buildUpon()
+                        .setSampleMimeType(MimeTypes.APPLICATION_MEDIA3_CUES)
+                        .setCodecs(format.sampleMimeType)
+                        .setCueReplacementBehavior(
+                            subtitleParserFactory.getCueReplacementBehavior(
+                                format
+                            )
+                        )
+                        .build()
+                )
+            } catch (e: Exception) {
+                Log.w(
+                    this::class.simpleName,
+                    "failed to set subtitle lazy-loading: ${e.stackTrace}"
+                )
+            }
+            progressiveMediaSourceFactory.createMediaSource(MediaItem.fromUri(it.url!!))
+        }.toList()
+
+        exoPlayer?.setMediaSource(MergingMediaSource(*mediaSources.toTypedArray()))
     }
 
     private fun getSubtitleConfigs(): List<SubtitleConfiguration> = streams?.subtitles?.map {

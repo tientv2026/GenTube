@@ -28,6 +28,11 @@ sealed class ChannelBottomSheetItem(
         drawableRes = R.drawable.ic_headphones,
     )
 
+    data object Unsubscribe : ChannelBottomSheetItem(
+        titleStringRes = R.string.subs_unsubscribe,
+        drawableRes = R.drawable.ic_remove,
+    )
+
     data object AddToGroup : ChannelBottomSheetItem(
         titleStringRes = R.string.add_to_group,
         drawableRes = R.drawable.ic_add_to_bookmark,
