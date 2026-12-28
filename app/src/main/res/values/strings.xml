@@ -266,7 +266,12 @@
     <string name="invalid_url">Please enter a URL that works</string>
     <string name="version">Version %1$s</string>
     <string name="show_updates">Check updates automatically</string>
-    <string name="show_updates_summary">Check for updates automatically every time the app is started.</string>
+    <string name="show_updates_summary">Look for a new GenTube once a day.</string>
+    <string name="update_install">Update</string>
+    <string name="update_downloading">Downloading the new version. The install screen opens when it is done.</string>
+    <string name="update_download_failed">Couldn\'t download the new version. Try again later.</string>
+    <string name="update_download_title">Downloading %1$s</string>
+    <string name="update_check_failed">Couldn\'t check. Check your connection.</string>
     <string name="related_streams">Related content</string>
     <string name="related_streams_summary">Show similar streams alongside what you watch</string>
     <string name="buffering_goal">Preloading</string>
@@ -806,6 +811,9 @@
     <string name="offline_view_downloads">Watch downloaded videos</string>
     <string name="player_error_title">Can’t play this video</string>
     <string name="player_error_body">Something went wrong loading the video. Please try again.</string>
+    <string name="player_waiting_network_title">No connection</string>
+    <string name="player_waiting_network">When you’re back online, the video picks up where it stopped.</string>
+    <string name="player_waiting_network_toast">No connection. The video will resume once you’re back online.</string>
     <string name="delete_playlist_and_videos">Delete playlist and videos</string>
     <string name="player_action_listen">Listen</string>
     <string name="player_action_capture">Capture</string>

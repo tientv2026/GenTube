@@ -23,6 +23,10 @@ Bản demo dùng dữ liệu mẫu để bạn thử các nút và làm quen v�
 
 - **Xem YouTube không quảng cáo.** Mở ứng dụng là có thể tìm và xem video ngay.
 - **Nghe khi tắt màn hình.** Bạn vẫn có thể nghe nhạc, nghe truyện hoặc podcast khi chuyển sang ứng dụng khác.
+- **Nghe liền mạch cả playlist.** Hết tập là GenTube tự sang tập sau, kể cả khi màn hình đang tắt.
+- **Mất mạng không phải bật lại.** Khi đổi từ wifi sang 4G hoặc đi qua chỗ yếu sóng, GenTube chờ có mạng rồi phát tiếp đúng chỗ đang nghe.
+- **Xem nhanh video trong Zalo, Facebook rồi nghe tiếp.** Video bên đó dừng vài giây là GenTube tự phát tiếp. Nếu bạn đã tự bấm dừng GenTube trước đó thì nó vẫn đứng yên.
+- **Đỡ tốn dữ liệu khi chỉ nghe.** Khi bạn tắt màn hình, ra màn hình chính hoặc bật **Chỉ nghe**, GenTube gần như không tải hình.
 - **Hẹn giờ tắt.** Chọn 15, 30 hoặc 60 phút để GenTube tự dừng phát khi bạn nghe trước lúc ngủ.
 - **Xem tiếp từ chỗ đang dở.** GenTube nhớ cả tập đang xem và vị trí bạn đã dừng trong playlist.
 - **Theo dõi kênh yêu thích.** Xem video mới từ các kênh đã đăng ký và chọn kênh muốn nhận thông báo.
@@ -43,7 +47,9 @@ Bản demo dùng dữ liệu mẫu để bạn thử các nút và làm quen v�
 
 ### Cập nhật và giữ dữ liệu
 
-Tải tệp APK của bản mới và mở ngay trên điện thoại đang dùng GenTube. Khi điện thoại hỏi có muốn cập nhật ứng dụng hay không, chọn **Cập nhật**.
+Từ bản 32.2, mỗi ngày GenTube tự xem có bản mới hay không. Khi có, bạn bấm **Cập nhật**. GenTube tải bản mới về rồi mở màn cài đặt, bạn chọn **Cập nhật** thêm một lần nữa là xong. Lần đầu, điện thoại có thể hỏi có cho phép GenTube cài ứng dụng không. Bạn bật cho phép rồi quay lại.
+
+Nếu đang dùng bản 32.1, bạn cần tự cài bản mới một lần: tải tệp APK của bản mới, mở ngay trên điện thoại đang dùng GenTube. Khi điện thoại hỏi có muốn cập nhật ứng dụng không, chọn **Cập nhật**.
 
 **Bạn không cần gỡ bản cũ.** Cài đè bản mới sẽ giữ lại các kênh đã đăng ký, playlist, lịch sử xem và cài đặt trên máy.
 
@@ -96,9 +102,9 @@ Mở **Tuỳ chọn phát → Hẹn giờ tắt**, sau đó chọn 15, 30 hoặc
 
 ### 6. Làm sao để biết có bản GenTube mới?
 
-Vào **Cài đặt → Giới thiệu → Kiểm tra phiên bản mới** hoặc mở [trang tải bản mới](https://github.com/tientv2026/GenTube/releases).
+GenTube tự xem mỗi ngày một lần và báo khi có bản mới. Bạn cũng có thể tự kiểm tra trong **Cài đặt → Giới thiệu → Kiểm tra phiên bản mới**, hoặc mở [trang tải bản mới](https://github.com/tientv2026/GenTube/releases).
 
-Bạn chỉ cần tải bản mới và cài đè lên bản đang dùng.
+Muốn tắt việc tự kiểm tra, vào **Cài đặt → Chung** và tắt **Kiểm tra cập nhật tự động**.
 
 ## Ủng hộ
 

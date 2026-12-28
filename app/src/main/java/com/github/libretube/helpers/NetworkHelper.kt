@@ -19,6 +19,18 @@ object NetworkHelper {
             caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
     }
 
+    /** Whether the default network has internet that Android has checked actually works. */
+    fun isInternetValidated(context: Context): Boolean {
+        val connectivityManager = context.getSystemService<ConnectivityManager>() ?: return false
+        val caps = connectivityManager.getNetworkCapabilities(connectivityManager.activeNetwork)
+            ?: return false
+        return hasValidatedInternet(caps)
+    }
+
+    fun hasValidatedInternet(caps: NetworkCapabilities): Boolean =
+        caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+
     /**
      * Detect whether the current network is metered
      * @param context Context of the application

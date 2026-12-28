@@ -181,6 +181,9 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback,
 
     private var autoPlayCountdownEnabled = PlayerHelper.autoPlayCountdown
 
+    /** Between onStop and onStart: the video can't be seen, so its track stays disabled. */
+    private var isPlayerHidden = false
+
     /**
      * The orientation of the `fragment_player.xml` that's currently used
      * This is needed in order to figure out if the current layout is the landscape one or not.
@@ -326,6 +329,16 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback,
             // the "Lưu" check waits until the video has started (it must not slow the start)
             if (playbackState == Player.STATE_READY) runPendingSavedCheck()
 
+            // playing again after a network drop (e.g. Play on the headset): drop the error notice
+            if (playbackState == Player.STATE_READY &&
+                playerBackgroundBinding.errorNoticeLayout.root.isVisible
+            ) {
+                playerBackgroundBinding.errorNoticeLayout.root.isGone = true
+                if (commonPlayerViewModel.isMiniPlayerVisible.value != true) {
+                    binding.player.useController = true
+                }
+            }
+
             super.onPlaybackStateChanged(playbackState)
         }
 
@@ -372,9 +385,16 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback,
             with (playerBackgroundBinding.errorNoticeLayout) {
                 root.isVisible = true
                 // only YouTube's reasons (already in our words, see VideoErrorReason) are shown as is
+                val waitingForNetwork =
+                    error.errorCode == CustomPlaybackException.ERROR_WAITING_FOR_NETWORK
+                errorNoticeTitleText.setText(
+                    if (waitingForNetwork) R.string.player_waiting_network_title
+                    else R.string.player_error_title
+                )
                 val specificMessage = error.message?.takeIf {
                     error.errorCode == CustomPlaybackException.ERROR_CONTENT_NOT_AVAILABLE ||
-                        error.errorCode == CustomPlaybackException.ERROR_RETRYABLE_REASON
+                        error.errorCode == CustomPlaybackException.ERROR_RETRYABLE_REASON ||
+                        waitingForNetwork
                 }
                 if (specificMessage != null) {
                     errorNoticeMessageText.text = specificMessage
@@ -671,6 +691,8 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback,
             playerController = it
             playerController.addListener(playerListener)
             connectToPlayerView(playerController)
+            // e.g. the screen was turned off right after opening the video: nobody sees the picture
+            if (isPlayerHidden) setVideoTrackTypeDisabled(true)
             updatePlayPauseButton()
             playerBackgroundBinding.errorNoticeLayout.errorNoticeRetryButton.setOnClickListener {
                 playerController.sendCustomCommand(
@@ -1185,6 +1207,22 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback,
         isEnteringPiPMode = false
 
         super.onPause()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        isPlayerHidden = false
+        setVideoTrackTypeDisabled(false)
+    }
+
+    override fun onStop() {
+        // the picture can't be seen (home screen, another app, screen off, also from PiP): only
+        // load and decode the sound, which saves battery and mobile data while listening
+        if (!requireActivity().isChangingConfigurations) {
+            isPlayerHidden = true
+            setVideoTrackTypeDisabled(true)
+        }
+        super.onStop()
     }
 
     override fun onResume() {

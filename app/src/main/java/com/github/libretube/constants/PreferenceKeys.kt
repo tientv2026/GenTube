@@ -100,6 +100,7 @@ object PreferenceKeys {
 
     // Advanced
     const val AUTOMATIC_UPDATE_CHECKS = "automatic_update_checks"
+    const val LAST_UPDATE_CHECK = "last_update_check"
     const val DATA_SAVER_MODE = "data_saver_mode_key"
     const val RESET_SETTINGS = "reset_settings"
     const val SHARE_WITH_TIME_CODE = "share_with_time_code"

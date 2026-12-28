@@ -1,0 +1,67 @@
+# Mỗi sáng xem bản gốc có gì mới. Có thì mở một mục trong Issues (chủ kho nhận email),
+# để cập nhật GenTube rồi ra bản mới. Tác vụ này không build, không ký, không đổi mã.
+name: Theo dõi bản gốc
+
+on:
+  schedule:
+    - cron: "0 1 * * *" # 08:00 giờ Việt Nam
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: So với bản gốc
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          # Mở mục mới nếu chưa có mục nào đang mở cùng tên.
+          open_issue() {
+            local title="$1" body="$2"
+            local found
+            found=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 100 \
+              --json title --jq "map(select(.title == \"$title\")) | length")
+            if [ "$found" = "0" ]; then
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body"
+              echo "Đã mở: $title"
+            else
+              echo "Đã có mục đang mở: $title"
+            fi
+          }
+
+          # 1. Lõi lấy video (NewPipeExtractor bản của LibreTube). YouTube đổi cách trả video
+          #    thì lõi ra bản sửa; GenTube cần build lại với bản đó.
+          pinned=$(sed -n 's/^newpipeextractor = "\(.*\)"/\1/p' gradle/libs.versions.toml)
+          head=$(gh api repos/libre-tube/NewPipeExtractor/commits/dev --jq .sha)
+          echo "Lõi đang dùng: $pinned, bản mới nhất: ${head:0:7}"
+          if [[ "$head" != "$pinned"* ]]; then
+            open_issue "Lõi lấy video có bản mới (${head:0:7})" \
+          "Lõi lấy video (NewPipeExtractor của LibreTube) có thay đổi mới. Nếu GenTube đang lỗi không mở được video, nhiều khả năng bản này sửa.
+
+          - Đang dùng: \`$pinned\`
+          - Mới nhất: \`${head:0:7}\`
+          - Thay đổi: https://github.com/libre-tube/NewPipeExtractor/compare/$pinned...$head
+
+          Việc cần làm: đổi \`newpipeextractor\` trong \`gradle/libs.versions.toml\`, build, kiểm, rồi ra bản GenTube mới."
+          fi
+
+          # 2. Bản phát hành mới của LibreTube (ứng dụng gốc của GenTube).
+          based=$(tr -d '[:space:]' < .github/upstream-release.txt)
+          latest=$(gh api repos/libre-tube/LibreTube/releases/latest --jq .tag_name)
+          echo "GenTube dựa trên LibreTube $based, bản mới nhất: $latest"
+          if [ "$latest" != "$based" ]; then
+            open_issue "LibreTube ra bản $latest" \
+          "LibreTube (ứng dụng gốc của GenTube) vừa ra bản $latest. GenTube đang dựa trên $based.
+
+          - Ghi chú bản mới: https://github.com/libre-tube/LibreTube/releases/tag/$latest
+
+          Việc cần làm: xem các sửa lỗi trong bản này, đưa phần cần thiết vào GenTube, rồi ghi \`$latest\` vào \`.github/upstream-release.txt\`."
+          fi

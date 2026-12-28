@@ -114,7 +114,11 @@ open class OfflinePlayerService : AbstractPlayerService() {
 
         val downloadWithItems = withContext(Dispatchers.IO) {
             Database.downloadDao().findById(videoId)
-        } ?: return
+        } ?: run {
+            // the player may still hold the previous video: Play must not resume it
+            withContext(Dispatchers.Main) { exoPlayer?.clearMediaItems() }
+            return
+        }
         this.downloadWithItems = downloadWithItems
 
         PlayingQueue.updateCurrent(downloadWithItems.download.toStreamItem())

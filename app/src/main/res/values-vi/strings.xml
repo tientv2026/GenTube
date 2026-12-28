@@ -586,7 +586,12 @@
     <string name="category_exclusive_access">Nội dung độc quyền</string>
     <string name="category_hook">Lời câu dẫn/Lời chào</string>
     <string name="upcoming">Sắp công chiếu</string>
-    <string name="show_updates_summary">Kiểm tra cập nhật mỗi khi mở ứng dụng.</string>
+    <string name="show_updates_summary">Mỗi ngày xem một lần có bản GenTube mới không.</string>
+    <string name="update_install">Cập nhật</string>
+    <string name="update_downloading">Đang tải bản mới. Tải xong sẽ mở màn cài đặt.</string>
+    <string name="update_download_failed">Không tải được bản mới. Thử lại sau.</string>
+    <string name="update_download_title">Đang tải %1$s</string>
+    <string name="update_check_failed">Không kiểm tra được. Xem lại kết nối mạng.</string>
     <string name="checking_frequency_15_minutes">15 phút</string>
     <string name="checking_frequency_30_minutes">30 phút</string>
     <string name="checking_frequency_60_minutes">60 phút</string>
@@ -783,6 +788,9 @@
     <string name="offline_view_downloads">Xem video đã tải</string>
     <string name="player_error_title">Không phát được video</string>
     <string name="player_error_body">Có lỗi khi tải video. Vui lòng thử lại.</string>
+    <string name="player_waiting_network_title">Mất mạng</string>
+    <string name="player_waiting_network">Khi có mạng lại, video sẽ tự phát tiếp từ chỗ đã dừng.</string>
+    <string name="player_waiting_network_toast">Mất mạng. Video sẽ tự phát tiếp khi có mạng lại.</string>
     <string name="delete_playlist_and_videos">Xoá playlist và video</string>
     <string name="player_action_listen">Chỉ nghe</string>
     <string name="player_action_capture">Chụp ảnh</string>

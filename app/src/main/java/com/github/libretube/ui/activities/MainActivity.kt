@@ -180,10 +180,12 @@ class MainActivity : AbstractPlayerHostActivity() {
             binding.root.scene.setTransition(transition)
         }
 
-        // Check update automatically
-        if (PreferenceHelper.getBoolean(PreferenceKeys.AUTOMATIC_UPDATE_CHECKS, false)) {
+        // Check update automatically (on unless turned off; once a day)
+        if (savedInstanceState == null &&
+            PreferenceHelper.getBoolean(PreferenceKeys.AUTOMATIC_UPDATE_CHECKS, true)
+        ) {
             lifecycleScope.launch(Dispatchers.IO) {
-                UpdateChecker(this@MainActivity).checkUpdate(false)
+                UpdateChecker(this@MainActivity).checkUpdateIfDue()
             }
         }
 

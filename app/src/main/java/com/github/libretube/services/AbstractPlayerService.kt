@@ -1,9 +1,11 @@
 package com.github.libretube.services
 
 import android.content.Intent
+import android.media.AudioManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.KeyEvent
 import androidx.annotation.CallSuper
 import androidx.annotation.OptIn
@@ -42,6 +44,9 @@ import com.github.libretube.helpers.PlayerHelper.getCurrentSegment
 import com.github.libretube.player.parser.AttestationRequiredException
 import com.github.libretube.ui.activities.MainActivity
 import com.github.libretube.util.DefaultTrackSelectorWithAudioQualitySupport
+import com.github.libretube.util.FocusResume
+import com.github.libretube.util.HiddenVideoLimits
+import com.github.libretube.util.NextVideoSwitch
 import com.github.libretube.util.NowPlayingNotification
 import com.github.libretube.util.PlayingQueue
 import com.github.libretube.util.PlayerUiRules
@@ -84,7 +89,31 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
      */
     protected var shouldHandleAutoplay = true
 
+    private val focusResume = FocusResume()
+
+    /** Runs once a second while another app holds the sound: see [FocusResume]. */
+    private val focusResumeCheck = object : Runnable {
+        override fun run() {
+            val otherAppPlaying = getSystemService(AudioManager::class.java)?.isMusicActive ?: false
+            when (focusResume.check(SystemClock.elapsedRealtime(), otherAppPlaying)) {
+                FocusResume.Step.WAIT -> handler.postDelayed(this, 1_000)
+                FocusResume.Step.RESUME -> exoPlayer?.play()
+                FocusResume.Step.GIVE_UP -> Unit
+            }
+        }
+    }
+
     private val playerListener = object : Player.Listener {
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            handler.removeCallbacks(focusResumeCheck)
+            // Only a lasting loss (Zalo, Facebook playing a video) is reported this way: calls
+            // and short sounds are handled by Media3, which plays again by itself afterwards.
+            val focusLost = reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS
+            if (focusResume.onPlayWhenReadyChanged(SystemClock.elapsedRealtime(), playWhenReady, focusLost)) {
+                handler.postDelayed(focusResumeCheck, 1_000)
+            }
+        }
+
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             super.onIsPlayingChanged(isPlaying)
 
@@ -102,8 +131,9 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
                 toastFromMainThread(message)
                 return
             }
-            // Media3's own messages are English ("Source error", "Unexpected runtime error")
             Log.e(TAG(), error.stackTraceToString())
+            if (handlePlayerError(error)) return
+            // Media3's own messages are English ("Source error", "Unexpected runtime error")
             toastFromMainThread(getString(R.string.player_error_body))
         }
 
@@ -162,16 +192,36 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
         return super.onCustomCommand(session, controller, customCommand, args)
     }
 
+    /** The fragment can't show the picture (home screen, another app, screen off). */
+    private var videoHiddenByUi = false
+    private var hiddenVideoLimits: HiddenVideoLimits? = null
+
+    /** Load only a tiny picture while it can't be seen or the user only listens. */
+    protected fun updateVideoLoading() {
+        val selector = trackSelector ?: return
+        val hide = videoHiddenByUi || isAudioOnlyPlayer
+        // downloads play from a file: no data to save, so just skip decoding the picture
+        if (isOfflinePlayer) {
+            selector.updateParameters { setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, hide) }
+            return
+        }
+        // the track itself stays on: see HiddenVideoLimits
+        selector.updateParameters { setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false) }
+        val limits = hiddenVideoLimits ?: HiddenVideoLimits(selector).also { hiddenVideoLimits = it }
+        limits.apply(hide)
+    }
+
+    /** Return true when the error is taken care of, e.g. waiting for the network to come back. */
+    protected open fun handlePlayerError(error: PlaybackException): Boolean = false
+
     open fun runPlayerCommand(args: Bundle) {
         when {
             args.containsKey(PlayerCommand.SKIP_SILENCE.name) -> exoPlayer?.skipSilenceEnabled =
                 args.getBoolean(PlayerCommand.SKIP_SILENCE.name)
 
-            args.containsKey(PlayerCommand.SET_VIDEO_TRACK_TYPE_DISABLED.name) -> trackSelector?.updateParameters {
-                setTrackTypeDisabled(
-                    C.TRACK_TYPE_VIDEO,
-                    args.getBoolean(PlayerCommand.SET_VIDEO_TRACK_TYPE_DISABLED.name)
-                )
+            args.containsKey(PlayerCommand.SET_VIDEO_TRACK_TYPE_DISABLED.name) -> {
+                videoHiddenByUi = args.getBoolean(PlayerCommand.SET_VIDEO_TRACK_TYPE_DISABLED.name)
+                updateVideoLoading()
             }
 
             args.containsKey(PlayerCommand.SET_AUDIO_ROLE_FLAGS.name) -> {
@@ -222,9 +272,7 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
 
             args.containsKey(PlayerCommand.TOGGLE_AUDIO_ONLY_MODE.name) -> {
                 isAudioOnlyPlayer = args.getBoolean(PlayerCommand.TOGGLE_AUDIO_ONLY_MODE.name)
-                trackSelector?.updateParameters {
-                    setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, isAudioOnlyPlayer)
-                }
+                updateVideoLoading()
                 updateNotification()
             }
 
@@ -289,10 +337,13 @@ abstract class AbstractPlayerService : MediaLibraryService(), MediaLibrarySessio
         undoneSponsorBlockSegments.clear()
         // Clear any exceptions we manually set
         sessions.forEach { it.setPlaybackException(null) }
-        // Clearing media items and then calling prepare() will force the player into IDLE state and
-        // lift its internal error state (e.g "Source error") if there's any
-        exoPlayer?.clearMediaItems()
-        exoPlayer?.prepare()
+        // Stop the old video and lift the player's error state, but keep the playlist: emptying it
+        // drops the notification and the foreground, and with the screen off Android then refuses
+        // to start the next episode in the foreground (autoplay through a playlist stopped)
+        exoPlayer?.let { NextVideoSwitch.stopCurrent(it) }
+        // until the next video is loaded, the player still holds the old one: don't save its
+        // position under the new video ID
+        isTransitioning = true
 
         sessions.forEach {
             it.broadcastCustomCommand(
